@@ -92,6 +92,10 @@ test('hours mostly inside Polar sleep are titled as sleep even with stray MET sa
   const sleepy = c.buildHourlyObservations_(['SLEEP_RECORDED','SLEEP_RECORDED','SLEEP_RECORDED','PARTIAL']
     .map((s, i) => row(s, i, {activeMinutes: i === 0 ? 1 : 0})))[0];
   assert.equal(sleepy.sleepMinutes, 45);
+  const training = c.buildHourlyObservations_(['ACTIVE','WORKOUT_RECORDED','WORKOUT_RECORDED','WORKOUT_RECORDED']
+    .map((s, i) => row(s, i, {steps: 200})))[0];
+  assert.equal(training.workoutMinutes, 45);
+  assert.match(c.hourlyTitle_(training), /^🏋️ 운동 중 기록/);
   assert.match(c.hourlyTitle_(sleepy), /^😴 수면 중 기록 · 66 bpm/);
   assert.match(c.compactHourlyDescription_(sleepy), /14:00 · 심박 66 bpm · Polar 수면 구간/);
   const edge = c.buildHourlyObservations_(['SLEEP_RECORDED','PARTIAL','PARTIAL','PARTIAL'].map((s, i) => row(s, i)))[0];
