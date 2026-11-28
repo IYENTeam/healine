@@ -344,6 +344,8 @@ test('hourly title needs sustained movement before calling an hour active', () =
   assert.equal(c.hourlyTitle_(hour({activeMinutes:1})),'🫀 심박 기록 · 72 bpm · 0보');
   assert.equal(c.hourlyTitle_(hour({activeMinutes:5})),'🚶 활동 기록 · 72 bpm · 0보');
   assert.equal(c.hourlyTitle_(hour({steps:100})),'🚶 활동 기록 · 72 bpm · 100보');
+  assert.equal(c.hourlyTitle_(hour({steps:822,workoutMinutes:45})),'🏋️ 운동 중 기록 · 72 bpm · 822보');
+  assert.equal(c.hourlyTitle_(hour({steps:1068,workoutMinutes:15})),'🚶 활동 기록 · 72 bpm · 1068보');
   assert.equal(c.hourlyTitle_(hour({medianHeartRate:null})),'⌚ 심박 미수신 · 0보');
   assert.equal(c.hourlyTitle_(hour({medianHeartRate:null,wear:{contactMinutes:4,noContactMinutes:56,unknownMinutes:0}})),'⌚ 미착용');
   assert.equal(c.hourlyTitle_(hour({medianHeartRate:null,steps:240,wear:{contactMinutes:4,noContactMinutes:56,unknownMinutes:0}})),'🚶 활동 기록 · 240보');
