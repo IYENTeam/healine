@@ -25,6 +25,8 @@ function evaluateHealineWindow_(input) {
     activeMinutes: coveredMinutes_(mets.filter(function (s) { return s.met >= 2; }), start, end),
     steps: steps.length ? Math.round(steps.reduce(function (sum, s) { return sum + s.steps; }, 0)) : null,
     minuteObservations: buildMinuteObservations_(hr, mets, steps),
+    // Polar often streams no 24/7 HR during a workout, so overlap comes from the session, not the HR status.
+    workoutMinutes: workoutOverlapMinutes_(input.workouts || [], start, end),
     status: 'OBSERVED', baseline: null, heartRateDelta: null,
     isQuiet: false, comparisonEligible: false, comparisonReason: null,
     recentActivity: recentActive, recentActivityMetMinutes: recentMetMinutes,
@@ -188,10 +190,19 @@ function buildHourlyObservations_(windows) {
       activeMinutes: rows.reduce(function (n, r) { return n + r.activeMinutes; }, 0),
       lowMovementMinutes: rows.filter(function (r) { return r.isQuiet; }).length * 15,
       sleepMinutes: rows.filter(function (r) { return r.status === 'SLEEP_RECORDED'; }).length * 15,
-      workoutMinutes: rows.filter(function (r) { return r.status === 'WORKOUT_RECORDED'; }).length * 15,
+      workoutMinutes: rows.reduce(function (n, r) { return n + (r.workoutMinutes || 0); }, 0),
       wear: sumWear_(rows)
     };
   });
+}
+
+function workoutOverlapMinutes_(workouts, start, end) {
+  var covered = 0, cursor = start;
+  workouts.slice().sort(function (a, b) { return a.startMs - b.startMs; }).forEach(function (w) {
+    var from = Math.max(cursor, w.startMs), to = Math.min(end, w.endMs);
+    if (to > from) { covered += to - from; cursor = to; }
+  });
+  return Math.round(covered / 60000);
 }
 
 // Skin contact distinguishes "not worn" from "worn but unreceived". Without contact data both stay unknown.
