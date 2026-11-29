@@ -93,13 +93,26 @@ test('hours mostly inside Polar sleep are titled as sleep even with stray MET sa
     .map((s, i) => row(s, i, {activeMinutes: i === 0 ? 1 : 0})))[0];
   assert.equal(sleepy.sleepMinutes, 45);
   const training = c.buildHourlyObservations_(['ACTIVE','WORKOUT_RECORDED','WORKOUT_RECORDED','WORKOUT_RECORDED']
-    .map((s, i) => row(s, i, {steps: 200})))[0];
+    .map((s, i) => row(s, i, {steps: 200, workoutMinutes: s === 'WORKOUT_RECORDED' ? 15 : 0})))[0];
   assert.equal(training.workoutMinutes, 45);
   assert.match(c.hourlyTitle_(training), /^🏋️ 운동 중 기록/);
   assert.match(c.hourlyTitle_(sleepy), /^😴 수면 중 기록 · 66 bpm/);
   assert.match(c.compactHourlyDescription_(sleepy), /14:00 · 심박 66 bpm · Polar 수면 구간/);
   const edge = c.buildHourlyObservations_(['SLEEP_RECORDED','PARTIAL','PARTIAL','PARTIAL'].map((s, i) => row(s, i)))[0];
   assert.ok(!c.hourlyTitle_(edge).startsWith('😴'));
+});
+test('workout minutes follow the Polar session even when heart rate is unreceived', () => {
+  // 11/29: workout 11:29-12:29 KST, the 11:30-12:00 quarters had no 24/7 HR (NO_DATA).
+  const workouts = [{startMs: start + 29 * 60000, endMs: start + 89 * 60000}];
+  const rows = [0, 1, 2, 3].map(i => c.evaluateHealineWindow_(input({
+    windowStartMs: start + i * 900000, windowEndMs: start + (i + 1) * 900000,
+    heartRateSamples: i < 2 ? input().heartRateSamples.map(s => ({...s, timestampMs: s.timestampMs + i * 900000})) : [],
+    workouts})));
+  assert.equal(rows[2].status, 'NO_DATA');
+  assert.deepEqual(rows.map(r => r.workoutMinutes), [0, 1, 15, 15]);
+  const hour = c.buildHourlyObservations_(rows)[0];
+  assert.equal(hour.workoutMinutes, 31);
+  assert.match(c.hourlyTitle_(hour), /^🏋️ 운동 중 기록/);
 });
 test('baseline stores activity features in per-day properties and reloads losslessly', () => {
   const data = {heartRateSamples: [], metSamples: [], stepSamples: []};
