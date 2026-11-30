@@ -179,6 +179,9 @@ function upsertHealineDay_(calendar, events, summary) {
   if (summary.syncWarning) title = '⚠️ 수집 중단 · 회복 ' + summary.recoveryLabel + recoveryAnsNote_(summary);
   if (summary.sleep) title += ' · 수면 구간 ' + durationText_(summary.sleep.durationMinutes);
   if ((summary.workouts || []).length) title += ' · 운동 ' + summary.workouts.length + '회';
+  // A 7-day load well above the 28-day weekly average is a personal trend worth seeing without opening the card.
+  var loadRatio = summary.training ? validNumber_(summary.training.acuteToWeeklyAverageRatio) : null;
+  if (loadRatio !== null && loadRatio >= 1.5) title += ' · 📈 7일 부하 주평균의 ' + loadRatio + '배';
   if (summary.steps !== null) title += ' · 관측 ' + summary.steps + '보';
   // A day with almost no skin contact makes zero steps and missing recovery a wear gap, not a quiet day.
   if (summary.wear && summary.wear.contactMinutes < 60) title += ' · ⌚ 착용 확인 ' + minutesText_(summary.wear.contactMinutes * 60);
