@@ -118,6 +118,22 @@ test('a compacted daily card keeps the training lines when they still fit', () =
   assert.equal(calendarData(saved[0].description).training.cardioLoad7, 50);
 });
 
+test('a 7-day load at 1.5x the weekly average or more shows in the day title', () => {
+  const { context: c } = paired();
+  const title = (ratio) => {
+    const { calendar, saved } = calendarFixture();
+    const summary = c.buildDailySummary_('2026-09-17', [], { training: [{ date: '2026-09-17', sessions7: 6, durationSeconds7: 24242,
+      cardioLoad7: 188.3, workoutCollectionCoveredDays7: 7, workoutCollectionCoveredDays28: 28, cardioLoad28WeeklyAverage: 120.8,
+      acuteToWeeklyAverageRatio: ratio, heartRateZones7: [],
+      nightRmssdChange28: { afterWorkout: { nights: 0, medianPercent: null }, withoutWorkout: { nights: 0, medianPercent: null } } }] });
+    c.upsertHealineDay_(calendar, [], summary);
+    return saved[0].title;
+  };
+  assert.ok(title(1.56).includes('📈 7일 부하 주평균의 1.56배'));
+  assert.ok(!title(1.49).includes('7일 부하'));
+  assert.ok(!title(null).includes('7일 부하'));
+});
+
 test('sport catalog accepts an unwrapped list and plain string identifiers', () => {
   const { context: c } = paired({ CacheService: { getScriptCache: () => ({ get: () => null, put() { throw new Error('too large'); } }) } });
   c.polarGet_ = () => ({ data: [{ id: '15', name: 'OTHER_OUTDOOR', parentSport: '15',
