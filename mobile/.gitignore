@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+/ios/
+/android/
+.env*
+!.env.example
+
+!/app.json
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+
+!/agent/guuey.json

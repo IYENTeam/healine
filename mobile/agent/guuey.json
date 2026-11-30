@@ -1,0 +1,23 @@
+{
+  "schema": "1",
+  "app": { "name": "healine-mobile" },
+  "agent": {
+    "framework": "claude-agent-sdk",
+    "mode": "declarative",
+    "auth": "required",
+    "surfaceHints": false,
+    "systemPrompt": { "file": "coach.md" },
+    "mcpServers": {
+      "ggui": false,
+      "ptbook": {
+        "kind": "external",
+        "url": "https://ptbook-mcp.changeroa.workers.dev/mcp/",
+        "federate": true
+      }
+    },
+    "tools": {
+      "allowlist": ["ptbook.*"],
+      "denylist": ["@builtins", "ptbook.remember_card"]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+# Healine mobile coaching
+
+The Expo development build is the native client for IYEN-27. It renders four fixed card types in a conversation and opens the existing signed ptbook upload pages in the browser. It does not run GGUI or persist health data or login tokens on the device. Chat is scoped to the current app session; saved exercise and meal records remain on the server.
+
+## Run locally
+
+Use Node 22 and install Xcode or the Android SDK for the platform you want to test.
+
+```sh
+cd mobile
+npm ci
+npx expo run:ios # or: npx expo run:android
+npm start
+```
+
+The development build offers **가상 데이터로 카드 미리보기** without authentication. It exercises the production parser and components with synthetic data. To connect the test coach, set the public values in `.env.example` in a local `.env` and restart Metro. The OIDC public client must allow authorization code with PKCE and register `healine-coach://oauth`; never configure a client secret in the mobile app. Guuey must accept the resulting ID token. Confirm the provider setup in staging before enabling it for users.
+
+## Connect ptbook in staging
+
+`agent/guuey.json` is a deployment template, not a deployed service. It reuses the Guuey runtime and ptbook MCP via per-user federation. `agent/coach.md` emits the card envelope that `src/cards.ts` validates. The MCP checks the Guuey app ID, so have the service owner configure the authorized staging app against an isolated ptbook Worker and test data. Do not point a new app at the production Worker and replace its configured app ID. The current ptbook source gates measured data on both the owner subject and the native-pool auth mode. A generic BYO OIDC session is not proof of access to measured sleep. Verify the native-pool sign-in, subject mapping, and imported date range with the service owner. Imported sleep currently covers 2026-11-01 through 2026-11-07 in the source reviewed for this ticket. The sample is not a live wearable feed.
+
+## Acceptance checks on both platforms
+
+- In the development preview, compare all four titles and states against the approved light and dark designs on a narrow screen and with large system text. In the two broken-card examples, check that only the middle slot becomes text. The valid failed sleep card must still show 조회 실패 inside its card.
+- With an isolated test user, sign in, test rejection and expiry, and verify another test user's records are not visible. Request the same KST date's plan twice; confirm the saved targets and progress are unchanged. Log a linked set and then an exercise outside the plan; only the linked set should count. Check the observation-free feedback.
+- Record a meal, correct it, then re-read totals for the same KST date. Verify the original meal is replaced and the totals change. Check a date with no meals. Verify imported, example, unconnected, empty and failed sleep with appropriate staging fixtures.
+- Request a meal photo and a squat video link. Open each from the reply, use test media, and verify the existing signed route and resulting analysis. Do not put signed URLs, tokens, or real user health data in screenshots or test reports.
+
+`npm run format:check`, `npm run typecheck` and `npm test` check source and contracts. `npm run bundle` exports JavaScript for both platforms without Hermes bytecode. These checks do not install or execute a native binary and do not replace the checks above.

@@ -1,0 +1,44 @@
+{
+  "name": "healine-mobile",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.ts",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "start": "expo start --dev-client",
+    "typecheck": "tsc --noEmit",
+    "bundle": "expo export --platform ios --platform android --no-bytecode",
+    "format": "prettier --write app.json index.ts tsconfig.json src tests agent",
+    "format:check": "prettier --check app.json index.ts tsconfig.json src tests agent"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "private": true,
+  "dependencies": {
+    "@guuey/agent-client": "^0.38.0",
+    "expo": "~58.1.0",
+    "expo-auth-session": "~58.0.20",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.22",
+    "expo-web-browser": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@guuey/config": "^0.38.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "~19.3.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": "^22.13.0"
+  }
+}
