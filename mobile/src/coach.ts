@@ -17,10 +17,7 @@ export const config =
       }
     : null;
 export const mediaOrigin =
-  safeHttps(
-    process.env.EXPO_PUBLIC_PTBOOK_MEDIA_ORIGIN ??
-      "https://ptbook-mcp.changeroa.workers.dev",
-  )?.origin ?? "";
+  safeHttps(process.env.EXPO_PUBLIC_PTBOOK_MEDIA_ORIGIN ?? "")?.origin ?? "";
 
 function transport(token: string, fetchStream: typeof fetch): InvokeTransport {
   return async function* ({ url, body, signal }) {

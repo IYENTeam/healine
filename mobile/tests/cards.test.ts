@@ -143,7 +143,7 @@ test("the mobile agent config uses authenticated federation and excludes GGUI", 
   assert.equal(doc.agent?.mcpServers?.ggui, false);
   assert.deepEqual(doc.agent?.mcpServers?.ptbook, {
     kind: "external",
-    url: "https://ptbook-mcp.changeroa.workers.dev/mcp/",
+    url: "https://ptbook-staging.invalid/mcp/",
     federate: true,
   });
 });

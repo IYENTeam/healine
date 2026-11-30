@@ -11,7 +11,7 @@
       "ggui": false,
       "ptbook": {
         "kind": "external",
-        "url": "https://ptbook-mcp.changeroa.workers.dev/mcp/",
+        "url": "https://ptbook-staging.invalid/mcp/",
         "federate": true
       }
     },
