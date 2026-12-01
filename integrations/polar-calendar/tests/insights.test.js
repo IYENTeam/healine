@@ -134,6 +134,19 @@ test('a 7-day load at 1.5x the weekly average or more shows in the day title', (
   assert.ok(!title(null).includes('7일 부하'));
 });
 
+test('the Polar sleep score follows the sleep duration in the day title', () => {
+  const { context: c } = paired();
+  const title = (score) => {
+    const { calendar, saved } = calendarFixture();
+    const summary = c.buildDailySummary_('2026-09-17', [], {});
+    summary.sleep = { startMs: 0, endMs: 342 * 60000, durationMinutes: 342, score, scores: {} };
+    c.upsertHealineDay_(calendar, [], summary);
+    return saved[0].title;
+  };
+  assert.ok(title(59.4).includes('수면 구간 5시간 42분 (점수 59)'));
+  assert.ok(!title(null).includes('점수'));
+});
+
 test('sport catalog accepts an unwrapped list and plain string identifiers', () => {
   const { context: c } = paired({ CacheService: { getScriptCache: () => ({ get: () => null, put() { throw new Error('too large'); } }) } });
   c.polarGet_ = () => ({ data: [{ id: '15', name: 'OTHER_OUTDOOR', parentSport: '15',
