@@ -27,6 +27,7 @@ import { Body, CardView, Theme, dark, light } from "./CardView";
 import {
   askCoach,
   config,
+  googleClientId,
   mediaOrigin,
   SessionRejected,
   stagingEndpoint,
@@ -34,6 +35,7 @@ import {
 } from "./coach";
 import { parseReply, type Block } from "./cards";
 import { mediaLink, proseParts, safeHttps } from "./links";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 import { preview } from "./preview";
 
 type Message = {
@@ -79,9 +81,12 @@ export default function App() {
             </View>
           ) : (
             <>
-              {Platform.OS === "web" && stagingEndpoint ? (
-                <StagingLogin endpoint={stagingEndpoint} />
-              ) : config ? (
+              {Platform.OS === "web" && stagingEndpoint && googleClientId ? (
+                <StagingLogin
+                  endpoint={stagingEndpoint}
+                  clientId={googleClientId}
+                />
+              ) : Platform.OS !== "web" && config ? (
                 <Login config={config} />
               ) : (
                 <View style={styles.panel}>
@@ -225,32 +230,39 @@ function Login({ config }: { config: CoachConfig }) {
   );
 }
 
-function StagingLogin({ endpoint }: { endpoint: string }) {
+function StagingLogin({
+  endpoint,
+  clientId,
+}: {
+  endpoint: string;
+  clientId: string;
+}) {
   const colors = useContext(Theme);
-  const [input, setInput] = useState("");
   const [bearer, setBearer] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const active = useRef(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
 
-  async function signIn() {
-    const value = input.trim();
-    if (!value || active.current) return;
-    active.current = true;
+  async function signIn(credential: string) {
+    if (!credential || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const timer = setTimeout(() => controller.abort(), 10_000);
     setBusy(true);
     setError("");
-    setInput("");
     try {
-      await verifyStagingSession(endpoint, value);
-      setBearer(value);
+      await verifyStagingSession(endpoint, credential, controller.signal);
+      setBearer(credential);
     } catch (error) {
       setError(
         error instanceof SessionRejected
-          ? "검증 토큰으로 로그인할 수 없어요."
-          : "검증 서버에 연결하지 못했어요. 다시 시도해 주세요.",
+          ? "이 Google 계정은 코칭에 접근할 수 없어요."
+          : "로그인 서버에 연결하지 못했어요. 다시 시도해 주세요.",
       );
     } finally {
-      active.current = false;
+      clearTimeout(timer);
+      active.current = null;
       setBusy(false);
     }
   }
@@ -262,46 +274,30 @@ function StagingLogin({ endpoint }: { endpoint: string }) {
         session={{ bearer }}
         onLogout={(expired) => {
           setBearer("");
-          if (expired) setError("로그인이 만료됐어요. 다시 로그인해 주세요.");
+          if (expired)
+            setError(
+              "로그인이 만료되었거나 코칭에 접근할 수 없어요. 다시 로그인해 주세요.",
+            );
         }}
       />
     );
 
   return (
     <View style={styles.panel}>
-      <Body>
-        스테이징 검증 토큰으로 로그인하세요. 새로고침하면 다시 로그인해야 해요.
-      </Body>
-      <TextInput
-        accessibilityLabel="검증 토큰"
-        placeholder="검증 토큰"
-        placeholderTextColor={colors.text}
-        style={{
-          color: colors.text,
-          borderColor: colors.line,
-          borderWidth: 1,
-          padding: 12,
-        }}
-        secureTextEntry
-        autoComplete="off"
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!busy}
-        maxLength={8192}
-        value={input}
-        onChangeText={setInput}
-        onSubmitEditing={() => void signIn()}
-      />
+      <Body>허용된 iyen.team Google 계정으로 로그인하세요.</Body>
+      {busy ? (
+        <ActivityIndicator
+          color={colors.accent}
+          accessibilityLabel="로그인 확인 중"
+        />
+      ) : (
+        <GoogleSignInButton clientId={clientId} onCredential={signIn} />
+      )}
       {error ? (
         <Text accessibilityRole="alert" style={{ color: colors.text }}>
           {error}
         </Text>
       ) : null}
-      <Button
-        title={busy ? "로그인 중" : "로그인"}
-        disabled={busy || !input.trim()}
-        onPress={() => void signIn()}
-      />
     </View>
   );
 }

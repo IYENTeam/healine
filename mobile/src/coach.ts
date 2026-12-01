@@ -3,21 +3,26 @@ import { safeHttps } from "./links";
 const endpoint = safeHttps(process.env.EXPO_PUBLIC_HEALINE_AGENT_URL ?? "");
 const issuer = safeHttps(process.env.EXPO_PUBLIC_OIDC_ISSUER ?? "");
 const clientId = process.env.EXPO_PUBLIC_OIDC_CLIENT_ID?.trim();
+export const googleClientId = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim();
 export const stagingEndpoint =
-  process.env.EXPO_PUBLIC_HEALINE_STAGING_LOGIN === "1" &&
+  googleClientId &&
   endpoint?.href ===
     "https://healine-agent-staging.changeroa.workers.dev/v1/coach/turn"
     ? endpoint.href
     : null;
 
-export async function verifyStagingSession(endpoint: string, bearer: string) {
+export async function verifyStagingSession(
+  endpoint: string,
+  bearer: string,
+  signal: AbortSignal,
+) {
   const response = await fetch(new URL("./session", endpoint), {
     method: "POST",
     headers: { Authorization: `Bearer ${bearer}` },
     redirect: "error",
     credentials: "omit",
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal,
   });
   if (response.status === 401 || response.status === 403)
     throw new SessionRejected();

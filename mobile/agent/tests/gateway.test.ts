@@ -109,34 +109,42 @@ test("an auth service redirect never opens a coaching session", async () => {
   assert.deepEqual(routes, []);
 });
 
-test("only the staging owner can open a session and delegate a separate MCP credential", async () => {
-  const browser = "browser-fixture-".repeat(3);
-  const server = "server-fixture-".repeat(3);
-  const { env, routes } = setup(server);
+test("desktop staging uses exact-origin CORS and delegates Google authorization to the auth binding", async () => {
+  const { env, routes } = setup();
   const webOrigin = "http://localhost:8081";
+  const seen: Array<string | null> = [];
   env.HEALINE_AUTH = {
-    fetch: async () => assert.fail("used production auth"),
+    fetch: async (_url: string, init: RequestInit) => {
+      const bearer = new Headers(init.headers).get("Authorization");
+      seen.push(bearer);
+      if (bearer === "Bearer invalid")
+        return new Response(null, { status: 401 });
+      if (bearer === "Bearer denied")
+        return new Response(null, { status: 403 });
+      assert.equal(bearer, "Bearer google-id-fixture");
+      return Response.json({
+        subject: "allowed-subject",
+        mcpBearer: "scoped-test-token",
+      });
+    },
   } as unknown as Fetcher;
-  env.HEALINE_OWNER_TOKEN = browser;
-  env.PTBOOK_HEALINE_OWNER_TOKEN = server;
-  env.PTBOOK_OWNER_SUB = "owner-sub";
-  env.PTBOOK_MCP_URL = "https://ptbook-staging.changeroa.workers.dev/mcp/";
   env.HEALINE_STAGING_WEB_ORIGIN = webOrigin;
   const send = (
     path: string,
-    bearer = browser,
+    bearer: string | null = "google-id-fixture",
     origin = webOrigin,
     method = "POST",
     hostname = "healine-agent-staging.changeroa.workers.dev",
-  ) =>
-    handleTurn(
+  ) => {
+    const headers = new Headers({
+      Origin: origin,
+      "Content-Type": "application/json",
+    });
+    if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
+    return handleTurn(
       new Request(`https://${hostname}/v1/coach/${path}`, {
         method,
-        headers: {
-          Origin: origin,
-          Authorization: `Bearer ${bearer}`,
-          "Content-Type": "application/json",
-        },
+        headers,
         body:
           method === "POST"
             ? JSON.stringify({
@@ -148,28 +156,44 @@ test("only the staging owner can open a session and delegate a separate MCP cred
       }),
       env,
     );
-  const preflight = await send("session", "", webOrigin, "OPTIONS");
-  assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), webOrigin);
-  assert.equal((await send("session", server)).status, 401);
-  assert.equal(
-    (await send("turn", browser, "https://other.example")).status,
-    403,
+  };
+  for (const path of ["session", "turn"]) {
+    const preflight = await send(path, null, webOrigin, "OPTIONS");
+    assert.equal(preflight.status, 204);
+    assert.equal(
+      preflight.headers.get("Access-Control-Allow-Origin"),
+      webOrigin,
+    );
+    assert.match(
+      preflight.headers.get("Access-Control-Allow-Headers")!,
+      /Authorization/,
+    );
+  }
+  const otherOrigin = await send(
+    "turn",
+    null,
+    "https://other.example",
+    "OPTIONS",
   );
+  assert.equal(otherOrigin.status, 403);
+  assert.equal(otherOrigin.headers.get("Access-Control-Allow-Origin"), null);
   assert.equal(
-    (await send("session", browser, webOrigin, "POST", "coach.example")).status,
+    (await send("session", null, webOrigin, "POST", "coach.example")).status,
     404,
   );
-  assert.deepEqual(await (await send("session")).json(), {
-    authenticated: true,
-  });
+  assert.deepEqual(seen, []);
+  assert.equal((await send("turn", null)).status, 401);
+  const invalid = await send("session", "invalid");
+  assert.equal(invalid.status, 401);
+  assert.equal(invalid.headers.get("Access-Control-Allow-Origin"), webOrigin);
+  assert.equal((await send("turn", "denied")).status, 403);
+  const login = await send("session");
+  assert.deepEqual(await login.json(), { authenticated: true });
   assert.deepEqual(routes, []);
-  assert.equal((await send("turn")).status, 200);
-  assert.deepEqual(routes, [JSON.stringify(["owner-sub", id])]);
-  env.PTBOOK_MCP_URL = "https://ptbook.example/mcp/";
-  assert.equal((await send("turn")).status, 503);
-  env.PTBOOK_MCP_URL = "https://ptbook-staging.changeroa.workers.dev/mcp/";
-  delete env.PTBOOK_HEALINE_OWNER_TOKEN;
+  const coaching = await send("turn");
+  assert.equal(coaching.headers.get("Access-Control-Allow-Origin"), webOrigin);
+  assert.deepEqual(await coaching.json(), { threadId: id, text: "A plan" });
+  assert.deepEqual(routes, [JSON.stringify(["allowed-subject", id])]);
+  delete env.HEALINE_AUTH;
   assert.equal((await send("session")).status, 503);
-  assert.equal(routes.length, 1);
 });
