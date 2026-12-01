@@ -4,6 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, stepCountIs, type ModelMessage } from "ai";
 import prompt from "../coach.md";
 import { handleTurn, mcpUrl, result, type GatewayEnv } from "./gateway";
+import { fetchMcp } from "./mcp-fetch";
 import { kstDate, withTurnDate } from "./turn-date";
 
 const toolNames = [
@@ -67,15 +68,8 @@ export class HealineCoach extends Agent<GatewayEnv> {
         transport: {
           type: "http",
           url,
-          redirect: "error",
           headers: { Authorization: `Bearer ${turn.mcpBearer}` },
-          fetch: (resource, init) =>
-            fetch(resource, {
-              ...init,
-              signal: init?.signal
-                ? AbortSignal.any([signal, init.signal])
-                : signal,
-            }),
+          fetch: fetchMcp(signal),
         },
       });
       try {

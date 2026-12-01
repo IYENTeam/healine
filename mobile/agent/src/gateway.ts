@@ -159,12 +159,13 @@ async function handleCoach(
         {
           method: "POST",
           headers: { Authorization: authorization },
-          redirect: "error",
+          redirect: "manual",
           signal: AbortSignal.timeout(5000),
         },
       );
       if (auth.status === 401 || auth.status === 403)
         return result(auth.status, { error: "unauthorized" });
+      // A 3xx is an auth failure; never send the bearer to its Location.
       if (!auth.ok) return result(503, { error: "auth_unavailable" });
       identity = session.parse(await auth.json());
     }

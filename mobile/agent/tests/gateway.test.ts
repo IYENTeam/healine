@@ -92,6 +92,23 @@ test("invalid bodies and denied sessions do not reach the DO", async () => {
   assert.deepEqual(routes, []);
 });
 
+test("an auth service redirect never opens a coaching session", async () => {
+  const { env, routes } = setup();
+  let redirectMode: RequestInit["redirect"];
+  env.HEALINE_AUTH = {
+    fetch: async (_url: string, init: RequestInit) => {
+      redirectMode = init.redirect;
+      return Response.redirect("https://redirect.example/session", 307);
+    },
+  } as unknown as Fetcher;
+
+  const response = await handleTurn(request(), env);
+  assert.equal(redirectMode, "manual");
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "auth_unavailable" });
+  assert.deepEqual(routes, []);
+});
+
 test("only the staging owner can open a session and delegate a separate MCP credential", async () => {
   const browser = "browser-fixture-".repeat(3);
   const server = "server-fixture-".repeat(3);
