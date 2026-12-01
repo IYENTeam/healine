@@ -4,6 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, stepCountIs, type ModelMessage } from "ai";
 import prompt from "../coach.md";
 import { handleTurn, mcpUrl, result, type GatewayEnv } from "./gateway";
+import { kstDate, withTurnDate } from "./turn-date";
 
 const toolNames = [
   "get_workout_plan",
@@ -41,6 +42,7 @@ export class HealineCoach extends Agent<GatewayEnv> {
     if (this.busy) return result(409, { error: "turn_in_progress" });
     this.busy = true;
     try {
+      const today = kstDate(new Date());
       const turn = await request.json<Turn>();
       const { input, threadId, clientMessageId } = turn;
       const key = `turn:${clientMessageId}`;
@@ -78,18 +80,19 @@ export class HealineCoach extends Agent<GatewayEnv> {
       });
       try {
         const available = await mcp.tools();
-        const tools = Object.fromEntries(
+        const selected = Object.fromEntries(
           toolNames
             .filter((name) => name in available)
             .map((name) => [name, available[name]]),
         );
+        const tools = await withTurnDate(selected, today);
         const messages: ModelMessage[] = [
           ...history,
           { role: "user", content: input },
         ];
         const answer = await generateText({
           model: createOpenAI({ apiKey }).responses(modelId),
-          system: prompt,
+          system: `Today in Asia/Seoul is ${today}.\n\n${prompt}`,
           messages,
           tools,
           providerOptions: { openai: { store: false } },
