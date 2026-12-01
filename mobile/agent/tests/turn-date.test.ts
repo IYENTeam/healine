@@ -7,18 +7,21 @@ const toolOptions = { toolCallId: "call-1", messages: [], context: undefined };
 
 function recordingMcp() {
   const calls: { name: string; input: unknown }[] = [];
-  const tool = (name: string, required: string[]) => dynamicTool({
-    inputSchema: jsonSchema({
-      type: "object",
-      properties: Object.fromEntries(required.map((key) => [key, { type: "string" }])),
-      required,
-      additionalProperties: false,
-    }),
-    execute: async (input) => {
-      calls.push({ name, input });
-      return { content: [] };
-    },
-  });
+  const tool = (name: string, required: string[]) =>
+    dynamicTool({
+      inputSchema: jsonSchema({
+        type: "object",
+        properties: Object.fromEntries(
+          required.map((key) => [key, { type: "string" }]),
+        ),
+        required,
+        additionalProperties: false,
+      }),
+      execute: async (input) => {
+        calls.push({ name, input });
+        return { content: [] };
+      },
+    });
   return {
     calls,
     tools: {
@@ -44,14 +47,23 @@ for (const [now, expected] of [
       { name: "get_workout_plan", input: { date: expected } },
       { name: "get_today_plan", input: { focus: "lower", date: expected } },
     ]);
-    assert.deepEqual((await asSchema(turn.get_today_plan.inputSchema).jsonSchema).required, ["focus"]);
-    assert.deepEqual((await asSchema(tools.get_today_plan.inputSchema).jsonSchema).required, ["date", "focus"]);
+    assert.deepEqual(
+      (await asSchema(turn.get_today_plan.inputSchema).jsonSchema).required,
+      ["focus"],
+    );
+    assert.deepEqual(
+      (await asSchema(tools.get_today_plan.inputSchema).jsonSchema).required,
+      ["date", "focus"],
+    );
   });
 }
 
 test("explicit historical dates and tools without a date argument are unchanged", async () => {
   const { tools, calls } = recordingMcp();
-  const turn = await withTurnDate(tools, kstDate(new Date("2026-11-30T15:00:00Z")));
+  const turn = await withTurnDate(
+    tools,
+    kstDate(new Date("2026-11-30T15:00:00Z")),
+  );
   const date = "2026-10-15";
 
   await turn.get_workout_plan.execute!({ date }, toolOptions);
