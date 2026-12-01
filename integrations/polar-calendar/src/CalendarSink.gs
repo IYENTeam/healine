@@ -177,7 +177,12 @@ function upsertHealineDay_(calendar, events, summary) {
   if (silentDay) title += ' · ⌛ 하루 종일 미수신';
   else if (summary.recoveryIndicator === null && night && night.heartRateWindows === 0) title += ' · ⌚ 밤 심박 미수신';
   if (summary.syncWarning) title = '⚠️ 수집 중단 · 회복 ' + summary.recoveryLabel + recoveryAnsNote_(summary);
-  if (summary.sleep) title += ' · 수면 구간 ' + durationText_(summary.sleep.durationMinutes);
+  if (summary.sleep) {
+    title += ' · 수면 구간 ' + durationText_(summary.sleep.durationMinutes);
+    // The Polar sleep score sits next to the duration so a short or broken night reads from the title alone.
+    var sleepScore = validNumber_(summary.sleep.score);
+    if (sleepScore !== null) title += ' (점수 ' + Math.round(sleepScore) + ')';
+  }
   if ((summary.workouts || []).length) title += ' · 운동 ' + summary.workouts.length + '회';
   // A 7-day load well above the 28-day weekly average is a personal trend worth seeing without opening the card.
   var loadRatio = summary.training ? validNumber_(summary.training.acuteToWeeklyAverageRatio) : null;
