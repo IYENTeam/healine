@@ -4,5 +4,6 @@
     "strict": true,
     "noEmit": true,
     "types": ["node", "react"]
-  }
+  },
+  "exclude": ["node_modules", "agent"]
 }

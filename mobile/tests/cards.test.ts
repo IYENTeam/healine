@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GuueyJsonV1 } from "@guuey/config";
-import { readFileSync } from "node:fs";
 import { CARD_UNAVAILABLE, macroEnergy, parseReply } from "../src/cards";
 import { mediaLink, proseParts } from "../src/links";
 
@@ -131,19 +129,4 @@ test("only configured HTTPS upload paths are opened", () => {
     signed,
     ">",
   ]);
-});
-
-test("the mobile agent config uses authenticated federation and excludes GGUI", () => {
-  const doc = GuueyJsonV1.parse(
-    JSON.parse(
-      readFileSync(new URL("../agent/guuey.json", import.meta.url), "utf8"),
-    ),
-  );
-  assert.equal(doc.agent?.auth, "required");
-  assert.equal(doc.agent?.mcpServers?.ggui, false);
-  assert.deepEqual(doc.agent?.mcpServers?.ptbook, {
-    kind: "external",
-    url: "https://ptbook-staging.invalid/mcp/",
-    federate: true,
-  });
 });

@@ -151,7 +151,7 @@ function Login({ config }: { config: CoachConfig }) {
           },
           discovery,
         );
-        // Guuey's OIDC bearer is the ID token, not the provider's API access token.
+        // Provisional OIDC sign-in; staging identity integration is pending.
         if (!session.idToken) throw new Error("Missing ID token");
         setSession({ bearer: session.idToken, token: session });
       } else if (result.type === "error") throw new Error("Login refused");
@@ -265,7 +265,7 @@ function Chat({
         threadId: thread.current,
         clientMessageId: id,
         signal: controller.signal,
-        fetchStream: nativeFetch as typeof fetch,
+        fetchTurn: nativeFetch as typeof fetch,
         onThread: (id) => {
           thread.current = id;
         },

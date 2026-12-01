@@ -4,7 +4,7 @@ import { askCoach, SessionRejected } from "../src/coach";
 import { parseReply } from "../src/cards";
 
 const input = {
-  endpoint: "https://coach.example",
+  endpoint: "https://coach.example/v1/coach/turn",
   token: "test-id-token",
   input: "수면을 보여 주세요",
   threadId: "thread-1",
@@ -12,31 +12,15 @@ const input = {
   signal: new AbortController().signal,
   onThread: (_id: string | null) => {},
 };
-const frame = (event: string, data: unknown) =>
-  `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-
-function stream(frames: string) {
-  const bytes = new TextEncoder().encode(frames);
-  return new Response(
-    new ReadableStream({
-      start(controller) {
-        for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
-        controller.close();
-      },
-    }),
-    { headers: { "Content-Type": "text/event-stream" } },
-  );
-}
-
-test("Guuey SSE preserves Unicode, thread identity, and card slots across chunks", async () => {
+test("Healine replies preserve thread identity and card slots", async () => {
   const reply =
     '안내\n```healine-card\n{"name":"sleep_summary","props":{"date":"2026-12-01","status":"failed"}}\n```\n마무리';
   const threads: (string | null)[] = [];
   const result = await askCoach({
     ...input,
     onThread: (id) => threads.push(id),
-    fetchStream: async (url, init) => {
-      assert.equal(url, "https://coach.example/agent/invoke");
+    fetchTurn: async (url, init) => {
+      assert.equal(url, "https://coach.example/v1/coach/turn");
       assert.equal(
         new Headers(init?.headers).get("Authorization"),
         "Bearer test-id-token",
@@ -48,11 +32,7 @@ test("Guuey SSE preserves Unicode, thread identity, and card slots across chunks
         threadId: input.threadId,
         clientMessageId: input.clientMessageId,
       });
-      return stream(
-        frame("session", { threadId: "thread-1" }) +
-          frame("message", { type: "text.delta", delta: reply }) +
-          frame("done", { stopReason: "end_turn" }),
-      );
+      return Response.json({ threadId: input.threadId, text: reply });
     },
   });
   assert.deepEqual(threads, ["thread-1"]);
@@ -63,12 +43,11 @@ test("Guuey SSE preserves Unicode, thread identity, and card slots across chunks
   );
 });
 
-test("an interrupted stream never presents partial content as a successful reply", async () => {
+test("an incomplete reply is not accepted as a successful turn", async () => {
   await assert.rejects(
     askCoach({
       ...input,
-      fetchStream: async () =>
-        stream(frame("message", { type: "text.delta", delta: "partial" })),
+      fetchTurn: async () => Response.json({ threadId: input.threadId }),
     }),
     /without a complete reply/,
   );
@@ -79,7 +58,7 @@ test("authentication refusal does not retry anonymously", async () => {
   await assert.rejects(
     askCoach({
       ...input,
-      fetchStream: async () => {
+      fetchTurn: async () => {
         attempts++;
         return new Response(null, { status: 401 });
       },

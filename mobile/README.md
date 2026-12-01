@@ -13,17 +13,19 @@ npx expo run:ios # or: npx expo run:android
 npm start
 ```
 
-The development build offers **가상 데이터로 카드 미리보기** without authentication. It exercises the production parser and components with synthetic data. To connect the test coach, set the public values in `.env.example` in a local `.env` and restart Metro. The OIDC public client must allow authorization code with PKCE and register `healine-coach://oauth`; never configure a client secret in the mobile app. Guuey must accept the resulting ID token. Confirm the provider setup in staging before enabling it for users.
+The development build offers **가상 데이터로 카드 미리보기** without authentication. It exercises the production parser and components with synthetic data.
 
-## Connect ptbook in staging
+## Connect the dedicated staging Agent
 
-`agent/guuey.json` is a deployment template, not a deployed service. It reuses the Guuey runtime and ptbook MCP via per-user federation. `agent/coach.md` emits the card envelope that `src/cards.ts` validates. The checked-in MCP endpoint uses the reserved `.invalid` domain so the template cannot send requests to production. Do not deploy it as-is.
+The app posts to the Worker at `/v1/coach/turn`. The Worker authenticates each turn, routes by verified subject and thread to the `HealineCoach` Durable Object, and returns a complete JSON reply. The same card fences are rendered in reply order. DO storage holds recent dialogue and receipts for attempted turns for 24 hours of inactivity; credentials are not stored. Use synthetic test data until staging acceptance is complete.
 
-1. Have the service owner deploy the ptbook plan fix to a separate Worker with a new D1 database, R2 bucket and media signing key. Apply the ledger migration to staging D1 and seed only authorized test fixtures for sleep, including the imported-sleep tables for the mapped test account. Do not copy production bindings, secrets or user data.
-2. Set the Worker's `PTBOOK_APP_ID` to the staging Guuey app ID and map the authorized native-pool test subject and its fixture subject with `PTBOOK_OWNER_SUB` and `PTBOOK_HEALINE_SUB`. In a staging deployment copy of `agent/guuey.json`, replace the placeholder with the isolated Worker's HTTPS `/mcp/` URL (including the trailing slash). Keep `federate: true` and leave the production Worker and app untouched.
-3. Set `EXPO_PUBLIC_PTBOOK_MEDIA_ORIGIN` to the same staging Worker origin (without `/mcp/`). Without it signed upload URLs are not opened by the app. Set the staging Guuey invoke endpoint and public OIDC settings before running the device checks.
+- `HEALINE_COACH` binds the `HealineCoach` DO. Attach isolated healine `HEALINE_DB` (D1) and `HEALINE_MEDIA` (R2). The coach does not copy ptbook records or uploads into those bindings.
+- Set `HEALINE_MODEL` to the dedicated model ID and `HEALINE_MODEL_API_KEY` as a Worker Secret. Set `PTBOOK_MCP_URL` to the separate staging ptbook HTTPS `/mcp/` endpoint. Never supply production IDs, endpoints, keys or user data.
+- `HEALINE_AUTH` is a private Service Binding. Its `POST /v1/session` receives the mobile bearer and must verify it, returning `{subject, mcpBearer}` for the same user or `401`/`403`. The MCP token must be scoped to that user and accepted by staging ptbook. Neither an anonymous nor an operator-token fallback is supported. The checked-in config cannot serve authenticated turns without those bindings. Do not use it to overwrite provisioned staging bindings.
+- ptbook currently expects a Guuey-issued token and gates measured data on a native-pool subject. Agree on the new user delegation contract and map a synthetic imported-sleep fixture before enabling live turns. Login and device testing method are pending; the provisional mobile OIDC screen is not a decision on either.
+- For staging, set `EXPO_PUBLIC_HEALINE_AGENT_URL=https://healine-agent-staging.changeroa.workers.dev/v1/coach/turn` and `EXPO_PUBLIC_PTBOOK_MEDIA_ORIGIN=https://ptbook-staging.changeroa.workers.dev`. Set the public login parameters only after the identity scheme is confirmed. No app client secret is supported.
 
-The current ptbook source gates measured data on both the owner subject and the native-pool auth mode. A generic BYO OIDC session is not proof of access to measured sleep. Verify the native-pool sign-in, subject mapping, and imported date range with the service owner. Imported sleep currently covers 2026-11-01 through 2026-11-07 in the source reviewed for this ticket. The sample is not a live wearable feed.
+Run `npm ci --prefix agent`, then `npm --prefix agent run typecheck`, `npm --prefix agent test` and `npm --prefix agent run build` from `mobile/`. The last command bundles the Worker without deploying it.
 
 ## Acceptance checks on both platforms
 

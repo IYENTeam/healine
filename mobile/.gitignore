@@ -11,4 +11,8 @@ dist/
 !/package-lock.json
 !/tsconfig.json
 
-!/agent/guuey.json
+!/agent/package.json
+!/agent/package-lock.json
+!/agent/tsconfig.json
+.wrangler/
+.dev.vars*
