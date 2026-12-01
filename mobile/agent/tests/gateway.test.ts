@@ -17,7 +17,7 @@ function request(
   });
 }
 
-function setup() {
+function setup(mcpBearer = "scoped-test-token") {
   const routes: string[] = [];
   const env = {
     HEALINE_MODEL: "fake-model",
@@ -42,7 +42,7 @@ function setup() {
       get: () => ({
         fetch: async (_url: string, init: RequestInit) => {
           const body = JSON.parse(String(init.body));
-          assert.equal(body.mcpBearer, "scoped-test-token");
+          assert.equal(body.mcpBearer, mcpBearer);
           return Response.json({ threadId: body.threadId, text: "A plan" });
         },
       }),
@@ -90,4 +90,69 @@ test("invalid bodies and denied sessions do not reach the DO", async () => {
   } as unknown as Fetcher;
   assert.equal((await handleTurn(request(), env)).status, 403);
   assert.deepEqual(routes, []);
+});
+
+test("only the staging owner can open a session and delegate a separate MCP credential", async () => {
+  const browser = "browser-fixture-".repeat(3);
+  const server = "server-fixture-".repeat(3);
+  const { env, routes } = setup(server);
+  const webOrigin = "http://localhost:8081";
+  env.HEALINE_AUTH = {
+    fetch: async () => assert.fail("used production auth"),
+  } as unknown as Fetcher;
+  env.HEALINE_OWNER_TOKEN = browser;
+  env.PTBOOK_HEALINE_OWNER_TOKEN = server;
+  env.PTBOOK_OWNER_SUB = "owner-sub";
+  env.PTBOOK_MCP_URL = "https://ptbook-staging.changeroa.workers.dev/mcp/";
+  env.HEALINE_STAGING_WEB_ORIGIN = webOrigin;
+  const send = (
+    path: string,
+    bearer = browser,
+    origin = webOrigin,
+    method = "POST",
+    hostname = "healine-agent-staging.changeroa.workers.dev",
+  ) =>
+    handleTurn(
+      new Request(`https://${hostname}/v1/coach/${path}`, {
+        method,
+        headers: {
+          Origin: origin,
+          Authorization: `Bearer ${bearer}`,
+          "Content-Type": "application/json",
+        },
+        body:
+          method === "POST"
+            ? JSON.stringify({
+                input: "Show a plan",
+                threadId: null,
+                clientMessageId: id,
+              })
+            : undefined,
+      }),
+      env,
+    );
+  const preflight = await send("session", "", webOrigin, "OPTIONS");
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), webOrigin);
+  assert.equal((await send("session", server)).status, 401);
+  assert.equal(
+    (await send("turn", browser, "https://other.example")).status,
+    403,
+  );
+  assert.equal(
+    (await send("session", browser, webOrigin, "POST", "coach.example")).status,
+    404,
+  );
+  assert.deepEqual(await (await send("session")).json(), {
+    authenticated: true,
+  });
+  assert.deepEqual(routes, []);
+  assert.equal((await send("turn")).status, 200);
+  assert.deepEqual(routes, [JSON.stringify(["owner-sub", id])]);
+  env.PTBOOK_MCP_URL = "https://ptbook.example/mcp/";
+  assert.equal((await send("turn")).status, 503);
+  env.PTBOOK_MCP_URL = "https://ptbook-staging.changeroa.workers.dev/mcp/";
+  delete env.PTBOOK_HEALINE_OWNER_TOKEN;
+  assert.equal((await send("session")).status, 503);
+  assert.equal(routes.length, 1);
 });

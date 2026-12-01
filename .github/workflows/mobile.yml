@@ -38,6 +38,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run bundle
+      - run: npm run bundle:web
       - run: npm ci --prefix agent
       - run: npm --prefix agent run typecheck
       - run: npm --prefix agent test

@@ -24,7 +24,14 @@ import {
 import { randomUUID } from "expo-crypto";
 import { openBrowserAsync } from "expo-web-browser";
 import { Body, CardView, Theme, dark, light } from "./CardView";
-import { askCoach, config, mediaOrigin, SessionRejected } from "./coach";
+import {
+  askCoach,
+  config,
+  mediaOrigin,
+  SessionRejected,
+  stagingEndpoint,
+  verifyStagingSession,
+} from "./coach";
 import { parseReply, type Block } from "./cards";
 import { mediaLink, proseParts, safeHttps } from "./links";
 import { preview } from "./preview";
@@ -72,7 +79,9 @@ export default function App() {
             </View>
           ) : (
             <>
-              {config ? (
+              {Platform.OS === "web" && stagingEndpoint ? (
+                <StagingLogin endpoint={stagingEndpoint} />
+              ) : config ? (
                 <Login config={config} />
               ) : (
                 <View style={styles.panel}>
@@ -216,13 +225,94 @@ function Login({ config }: { config: CoachConfig }) {
   );
 }
 
+function StagingLogin({ endpoint }: { endpoint: string }) {
+  const colors = useContext(Theme);
+  const [input, setInput] = useState("");
+  const [bearer, setBearer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const active = useRef(false);
+
+  async function signIn() {
+    const value = input.trim();
+    if (!value || active.current) return;
+    active.current = true;
+    setBusy(true);
+    setError("");
+    setInput("");
+    try {
+      await verifyStagingSession(endpoint, value);
+      setBearer(value);
+    } catch (error) {
+      setError(
+        error instanceof SessionRejected
+          ? "검증 토큰으로 로그인할 수 없어요."
+          : "검증 서버에 연결하지 못했어요. 다시 시도해 주세요.",
+      );
+    } finally {
+      active.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (bearer)
+    return (
+      <Chat
+        endpoint={endpoint}
+        session={{ bearer }}
+        onLogout={(expired) => {
+          setBearer("");
+          if (expired) setError("로그인이 만료됐어요. 다시 로그인해 주세요.");
+        }}
+      />
+    );
+
+  return (
+    <View style={styles.panel}>
+      <Body>
+        스테이징 검증 토큰으로 로그인하세요. 새로고침하면 다시 로그인해야 해요.
+      </Body>
+      <TextInput
+        accessibilityLabel="검증 토큰"
+        placeholder="검증 토큰"
+        placeholderTextColor={colors.text}
+        style={{
+          color: colors.text,
+          borderColor: colors.line,
+          borderWidth: 1,
+          padding: 12,
+        }}
+        secureTextEntry
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect={false}
+        editable={!busy}
+        maxLength={8192}
+        value={input}
+        onChangeText={setInput}
+        onSubmitEditing={() => void signIn()}
+      />
+      {error ? (
+        <Text accessibilityRole="alert" style={{ color: colors.text }}>
+          {error}
+        </Text>
+      ) : null}
+      <Button
+        title={busy ? "로그인 중" : "로그인"}
+        disabled={busy || !input.trim()}
+        onPress={() => void signIn()}
+      />
+    </View>
+  );
+}
+
 function Chat({
   endpoint,
   session,
   onLogout,
 }: {
   endpoint: string;
-  session: { bearer: string; token: TokenResponse };
+  session: { bearer: string; token?: TokenResponse };
   onLogout: (expired: boolean) => void;
 }) {
   const colors = useContext(Theme);
@@ -243,7 +333,7 @@ function Chat({
   async function send() {
     const input = draft.trim();
     if (!input || active.current) return;
-    if (!TokenResponse.isTokenFresh(session.token, 30)) {
+    if (session.token && !TokenResponse.isTokenFresh(session.token, 30)) {
       onLogout(true);
       return;
     }
@@ -265,7 +355,8 @@ function Chat({
         threadId: thread.current,
         clientMessageId: id,
         signal: controller.signal,
-        fetchTurn: nativeFetch as typeof fetch,
+        fetchTurn:
+          Platform.OS === "web" ? fetch : (nativeFetch as typeof fetch),
         onThread: (id) => {
           thread.current = id;
         },

@@ -16,6 +16,10 @@ const session = z.strictObject({
 
 export interface GatewayEnv {
   HEALINE_AUTH?: Fetcher;
+  HEALINE_STAGING_WEB_ORIGIN?: string;
+  HEALINE_OWNER_TOKEN?: string;
+  PTBOOK_HEALINE_OWNER_TOKEN?: string;
+  PTBOOK_OWNER_SUB?: string;
   HEALINE_MODEL?: string;
   HEALINE_MODEL_API_KEY?: string;
   PTBOOK_MCP_URL?: string;
@@ -48,20 +52,79 @@ export function mcpUrl(value?: string) {
   return url.href;
 }
 
+const agentOrigin = "https://healine-agent-staging.changeroa.workers.dev";
+const ptbookStaging = "https://ptbook-staging.changeroa.workers.dev/mcp/";
+const tokenPattern = /^[!-~]{32,8192}$/;
+
+async function tokenMatches(received: string, expected: string) {
+  const digest = async (value: string) =>
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+    );
+  const [left, right] = await Promise.all([digest(received), digest(expected)]);
+  let difference = 0;
+  for (let i = 0; i < left.length; i++) difference |= left[i] ^ right[i];
+  return difference === 0;
+}
+
 export async function handleTurn(
   request: Request,
   env: GatewayEnv,
 ): Promise<Response> {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
   if (path === "/health" && request.method === "GET")
     return result(200, { service: "healine-agent" });
-  if (path !== "/v1/coach/turn" || request.method !== "POST")
+  const login = path === "/v1/coach/session";
+  if (!login && path !== "/v1/coach/turn")
     return result(404, { error: "not_found" });
+  const staging =
+    url.origin === agentOrigin && env.HEALINE_STAGING_WEB_ORIGIN !== undefined;
+  if (login && !staging) return result(404, { error: "not_found" });
+  if (!staging) return handleCoach(request, env, false, false);
+
+  const origin = URL.parse(env.HEALINE_STAGING_WEB_ORIGIN ?? "");
+  if (
+    !origin ||
+    origin.origin !== env.HEALINE_STAGING_WEB_ORIGIN ||
+    (origin.protocol !== "https:" &&
+      !(
+        origin.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(origin.hostname)
+      )) ||
+    request.headers.get("Origin") !== origin.origin
+  )
+    return result(403, { error: "origin_not_allowed" });
+
+  const response =
+    request.method === "OPTIONS"
+      ? new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Methods": "POST",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Cache-Control": "no-store",
+          },
+        })
+      : await handleCoach(request, env, true, login);
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin.origin);
+  headers.append("Vary", "Origin");
+  return new Response(response.body, { status: response.status, headers });
+}
+
+async function handleCoach(
+  request: Request,
+  env: GatewayEnv,
+  staging: boolean,
+  login: boolean,
+) {
+  if (request.method !== "POST") return result(404, { error: "not_found" });
   const authorization = request.headers.get("Authorization");
   if (!authorization || !/^Bearer [\x21-\x7e]{1,8192}$/.test(authorization))
     return result(401, { error: "unauthorized" });
   if (
-    !env.HEALINE_AUTH ||
+    (!staging && !env.HEALINE_AUTH) ||
     !env.HEALINE_MODEL_API_KEY ||
     !env.HEALINE_MODEL ||
     !env.HEALINE_DB ||
@@ -71,19 +134,41 @@ export async function handleTurn(
     return result(503, { error: "coach_not_configured" });
 
   try {
-    const auth = await env.HEALINE_AUTH.fetch(
-      "https://healine-auth.internal/v1/session",
-      {
-        method: "POST",
-        headers: { Authorization: authorization },
-        redirect: "error",
-        signal: AbortSignal.timeout(5000),
-      },
-    );
-    if (auth.status === 401 || auth.status === 403)
-      return result(auth.status, { error: "unauthorized" });
-    if (!auth.ok) return result(503, { error: "auth_unavailable" });
-    const identity = session.parse(await auth.json());
+    let identity: z.infer<typeof session>;
+    if (staging) {
+      const ownerToken = env.HEALINE_OWNER_TOKEN ?? "";
+      const mcpBearer = env.PTBOOK_HEALINE_OWNER_TOKEN ?? "";
+      const owner = session.safeParse({
+        subject: env.PTBOOK_OWNER_SUB,
+        mcpBearer,
+      });
+      if (
+        !owner.success ||
+        !tokenPattern.test(ownerToken) ||
+        !tokenPattern.test(mcpBearer) ||
+        ownerToken === mcpBearer ||
+        mcpUrl(env.PTBOOK_MCP_URL) !== ptbookStaging
+      )
+        return result(503, { error: "coach_not_configured" });
+      if (!(await tokenMatches(authorization.slice(7), ownerToken)))
+        return result(401, { error: "unauthorized" });
+      identity = owner.data;
+    } else {
+      const auth = await env.HEALINE_AUTH!.fetch(
+        "https://healine-auth.internal/v1/session",
+        {
+          method: "POST",
+          headers: { Authorization: authorization },
+          redirect: "error",
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+      if (auth.status === 401 || auth.status === 403)
+        return result(auth.status, { error: "unauthorized" });
+      if (!auth.ok) return result(503, { error: "auth_unavailable" });
+      identity = session.parse(await auth.json());
+    }
+    if (login) return result(200, { authenticated: true });
     const body = turn.safeParse(await readLimitedJson(request));
     if (!body.success) return result(400, { error: "invalid_turn" });
     const threadId = body.data.threadId ?? body.data.clientMessageId;

@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "bundle": "expo export --platform ios --platform android --no-bytecode",
     "format": "prettier --write app.json index.ts tsconfig.json src tests agent/src agent/tests agent/coach.md agent/wrangler.jsonc",
-    "format:check": "prettier --check app.json index.ts tsconfig.json src tests agent/src agent/tests agent/coach.md agent/wrangler.jsonc"
+    "format:check": "prettier --check app.json index.ts tsconfig.json src tests agent/src agent/tests agent/coach.md agent/wrangler.jsonc",
+    "bundle:web": "expo export --platform web"
   },
   "keywords": [],
   "author": "",
@@ -25,8 +26,10 @@
     "expo-dev-client": "~58.0.22",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
+    "react-dom": "^19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
+    "react-native-web": "^0.21.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
