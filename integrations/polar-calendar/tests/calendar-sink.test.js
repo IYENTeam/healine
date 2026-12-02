@@ -375,11 +375,11 @@ test('daily sleep compares start and length with previous nights across midnight
 test('compacted day summary keeps the sleep interval and low Polar sleep scores', () => {
   const {c}=setup();
   const lines=c.compactSleepLines_({sleep:{startMs:Date.parse('2026-11-11T22:14:29+09:00'),endMs:Date.parse('2026-11-12T07:05:29+09:00'),
-    durationMinutes:531,score:79.1307,scores:{continuityScore:62,efficiencyScore:64.3691}}});
+    durationMinutes:531,score:79.1307,scores:{continuityScore:62,efficiencyScore:64.3691,longInterruptionsTimeScore:38.5}}});
   assert.equal(lines[0],'');
   assert.ok(lines[1].startsWith('수면 구간 22:14–07:05'));
   assert.ok(lines[1].includes('중간 각성 포함'));
   assert.ok(lines[1].includes('Polar 수면 점수 79.1'));
-  assert.ok(lines[1].includes('연속성 62 · 효율 관련 64.4'));
+  assert.ok(lines[1].includes('연속성 62 · 효율 관련 64.4 · 긴 각성 관련 38.5 (/100 점수)'));
   assert.equal(c.compactSleepLines_({sleep:null}).length,0);
 });
