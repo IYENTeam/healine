@@ -221,7 +221,8 @@ function compactSleepLines_(summary) {
     ' (' + durationText_(sleep.durationMinutes) + ', 중간 각성 포함)';
   if (sleep.score !== null && sleep.score !== undefined) line += ' · Polar 수면 점수 ' + round_(sleep.score, 1);
   var scores = sleep.scores || {};
-  var parts = [['연속성', 'continuityScore'], ['효율 관련', 'efficiencyScore']].map(function (entry) {
+  var parts = [['연속성', 'continuityScore'], ['효율 관련', 'efficiencyScore'],
+    ['긴 각성 관련', 'longInterruptionsTimeScore']].map(function (entry) {
     var value = validNumber_(scores[entry[1]]);
     return value === null ? null : entry[0] + ' ' + round_(value, 1);
   }).filter(function (part) { return part !== null; });
