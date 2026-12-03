@@ -7,6 +7,7 @@ const WEEKS = [
 ];
 const OFFSET = '+09:00';
 const DAY = 86_400_000;
+const DAILY_MARKER = 'healine-day';
 const PROJECTION = 'nextPageToken,accessRole,items(start/date,description)';
 
 function datesIn([start, end]) {
@@ -20,7 +21,7 @@ function datesIn([start, end]) {
 function parseDaily(event, dates) {
   const date = event?.start?.date;
   if (!dates.includes(date) || typeof event.description !== 'string') return null;
-  if (!event.description.split(/\r?\n/).includes(`[healine-day:${date}]`)) return null;
+  if (!event.description.split(/\r?\n/).includes(`[${DAILY_MARKER}:${date}]`)) return null;
   const block = event.description.match(/\[HEALINE_DATA_V1\]\r?\n([^\r\n]+)\r?\n\[\/HEALINE_DATA_V1\]/);
   if (!block) return { date, data: null };
   try {
@@ -52,33 +53,34 @@ function median(values, format = value => Math.round(value * 10) / 10) {
   return { count: sorted.length, median: sorted.length ? format((sorted[below] + sorted[above]) / 2) : null };
 }
 
+function hasReadableSleepInterval(sleep) {
+  if (typeof sleep?.start !== 'string' || typeof sleep.end !== 'string') return false;
+  const minutes = Math.round((Date.parse(sleep.end) - Date.parse(sleep.start)) / 60_000);
+  return minutes > 0 && sleep.intervalMinutesIncludingAwake === minutes;
+}
+
 function summarize(week, dates, byDate) {
   const score = [], interval = [], bedtime = [], wake = [], hrv = [];
   const missing = {}, unverifiedDates = [];
   for (const date of dates) {
     const daily = byDate.get(date);
-    if (!daily) {
+    const sleep = daily?.sleep;
+    if (sleep === null) {
+      // sleepAccess describes a fetch batch, not why this date has no usable sleep.
+      missing[date] = 'unknown';
+    } else if (!hasReadableSleepInterval(sleep)) {
       unverifiedDates.push(date);
-      continue;
-    }
-    const sleep = daily.sleep;
-    const start = Date.parse(sleep?.start), end = Date.parse(sleep?.end);
-    if (typeof sleep?.start === 'string' && typeof sleep.end === 'string' && end > start &&
-        Number.isFinite(sleep.intervalMinutesIncludingAwake) && sleep.intervalMinutesIncludingAwake > 0 &&
-        sleep.intervalMinutesIncludingAwake === Math.round((end - start) / 60_000)) {
+    } else {
       interval.push(sleep.intervalMinutesIncludingAwake);
       // Unwrap at noon so 23:59 and 00:01 are neighbors in the median.
-      const minute = minuteOfDay(start);
+      const minute = minuteOfDay(Date.parse(sleep.start));
       bedtime.push(minute < 720 ? minute + 1440 : minute);
-      wake.push(minuteOfDay(end));
+      wake.push(minuteOfDay(Date.parse(sleep.end)));
       if (Number.isFinite(sleep.polarScore) && sleep.polarScore >= 1 && sleep.polarScore <= 100) {
         score.push(sleep.polarScore);
       }
-    } else {
-      // sleepAccess describes a fetch batch, not why this date has no usable sleep.
-      missing[date] = 'unknown';
     }
-    if (daily.recovery?.date === date && Number.isFinite(daily.recovery.rmssdMs) && daily.recovery.rmssdMs > 0) {
+    if (daily?.recovery?.date === date && Number.isFinite(daily.recovery.rmssdMs) && daily.recovery.rmssdMs > 0) {
       hrv.push(daily.recovery.rmssdMs);
     }
   }
@@ -104,7 +106,7 @@ export async function readWeeklySleep({ calendarId, accessToken, fetchPage = fet
     const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`);
     url.search = new URLSearchParams({
       timeMin: `${week[0]}T00:00:00${OFFSET}`, timeMax: `${week[1]}T00:00:00${OFFSET}`,
-      timeZone: 'Asia/Seoul', showDeleted: 'false', fields: PROJECTION, maxResults: '250',
+      timeZone: 'Asia/Seoul', q: DAILY_MARKER, showDeleted: 'false', fields: PROJECTION, maxResults: '250',
     }).toString();
     const seen = new Set();
     for (;;) {

@@ -52,6 +52,7 @@ test('reads two scoped KST weeks, follows pagination, and reports only aggregate
     assert.equal(request.pathname, '/calendar/v3/calendars/fixture%40example.invalid/events');
     assert.equal(options.method, 'GET');
     assert.equal(options.redirect, 'error');
+    assert.equal(request.searchParams.get('q'), 'healine-day');
     calls.push(request.searchParams);
     return pages.shift();
   } });
@@ -81,6 +82,33 @@ test('duplicate or malformed daily records and dates without daily events stay u
   assert.equal(first.validSleepDays, 0);
   assert.equal(first.unverifiedDates.length, 7);
   assert.deepEqual(first.missing, {});
+});
+
+test('only explicit null is missing; malformed and absent sleep fields stay unverified', async () => {
+  const { readWeeklySleep } = await reader;
+  const [first] = await readWeeklySleep({ ...input, fetchPage: async () => response([
+    daily('2026-11-19', { sleep: null }),
+    daily('2026-11-20', { sleep: { start: 'invalid', end: '2026-11-20T07:00:00+09:00',
+      intervalMinutesIncludingAwake: 420 } }),
+    daily('2026-11-21', {}),
+    daily('2026-11-22', { sleep: { ...sleep('2026-11-22', '2026-11-22T00:00:00+09:00', 88).sleep,
+      intervalMinutesIncludingAwake: 1 } }),
+  ]) });
+  assert.deepEqual(first.missing, { '2026-11-19': 'unknown' });
+  assert.deepEqual(first.unverifiedDates, ['2026-11-20', '2026-11-21', '2026-11-22',
+    '2026-11-23', '2026-11-24', '2026-11-25']);
+  assert.equal(first.validSleepDays, 0);
+});
+
+test('search hits without the exact date marker are not accepted as daily summaries', async () => {
+  const { readWeeklySleep } = await reader;
+  const mismatched = daily('2026-11-19', { sleep: null });
+  mismatched.description = mismatched.description.replace('[healine-day:2026-11-19]', '[healine-day:2026-11-20]');
+  const falsePositive = daily('2026-11-20', { sleep: null });
+  falsePositive.description = falsePositive.description.replace('[healine-day:2026-11-20]', 'note: healine-day');
+  const [first] = await readWeeklySleep({ ...input, fetchPage: async () => response([mismatched, falsePositive]) });
+  assert.deepEqual(first.missing, {});
+  assert.equal(first.unverifiedDates.length, 7);
 });
 
 test('rejects non-reader access, failed requests, and looping pages without returning a partial summary', async () => {
