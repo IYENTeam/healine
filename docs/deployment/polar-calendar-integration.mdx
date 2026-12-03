@@ -166,6 +166,11 @@ replaced by an older snapshot.
 
 ### Training and recovery context
 
+Daily calendar descriptions show the answered workout collection days beside
+the 28-day weekly load average, including when the average is available
+(`운동 조회 확인 24/28일`, for example). This keeps a partially observed comparison
+distinct from a complete 28-day window in both full and compact descriptions.
+
 `GET /api/v1/collectors/observations` also returns:
 
 - `training[]`: per date, the 7-day session count, duration and Polar cardio-load
