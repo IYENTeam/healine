@@ -115,7 +115,26 @@ test('a compacted daily card keeps the training lines when they still fit', () =
   c.upsertHealineDay_(calendar, [], summary);
   assert.ok(saved[0].description.length <= 8000);
   assert.ok(saved[0].description.includes('최근 7일은 주평균의 1.25배'));
+  assert.ok(saved[0].description.includes('운동 조회 확인 28/28일'));
   assert.equal(calendarData(saved[0].description).training.cardioLoad7, 50);
+});
+
+test('available weekly load averages retain their observed day counts', () => {
+  const { context: c } = paired();
+  for (const coveredDays of [24, 28]) {
+    const { calendar, saved } = calendarFixture();
+    const summary = c.buildDailySummary_('2026-09-17', [], { training: [{
+      date: '2026-09-17', sessions7: 7, durationSeconds7: 28368,
+      cardioLoad7: 244, workoutCollectionCoveredDays7: 7,
+      workoutCollectionCoveredDays28: coveredDays, cardioLoad28WeeklyAverage: 132.2,
+      acuteToWeeklyAverageRatio: 1.85, heartRateZones7: [],
+      nightRmssdChange28: { afterWorkout: { nights: 4, medianPercent: -0.8 },
+        withoutWorkout: { nights: 5, medianPercent: 5.1 } }
+    }] });
+    c.upsertHealineDay_(calendar, [], summary);
+    assert.ok(saved[0].description.includes(
+      '28일 주평균 부하 132.2 (운동 조회 확인 ' + coveredDays + '/28일) · 최근 7일은 주평균의 1.85배'));
+  }
 });
 
 test('a 7-day load at 1.5x the weekly average or more shows in the day title', () => {

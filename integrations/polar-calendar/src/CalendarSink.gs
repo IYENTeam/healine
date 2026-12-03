@@ -495,7 +495,8 @@ function trainingLines_(summary) {
       (t.cardioLoad7 === null ? '계산 보류' : t.cardioLoad7) + ' (운동 조회 확인 ' + t.workoutCollectionCoveredDays7 + '/7일)');
     lines.push(t.cardioLoad28WeeklyAverage === null
       ? '28일 주평균 부하: 운동 조회 확인 ' + t.workoutCollectionCoveredDays28 + '/28일 · 24일 이상 확인되면 계산'
-      : '28일 주평균 부하 ' + t.cardioLoad28WeeklyAverage + (t.acuteToWeeklyAverageRatio === null ? '' :
+      : '28일 주평균 부하 ' + t.cardioLoad28WeeklyAverage +
+        ' (운동 조회 확인 ' + t.workoutCollectionCoveredDays28 + '/28일)' + (t.acuteToWeeklyAverageRatio === null ? '' :
         ' · 최근 7일은 주평균의 ' + t.acuteToWeeklyAverageRatio + '배'));
     if (t.heartRateZones7.length) lines.push('7일 심박 구간 시간: ' + t.heartRateZones7.map(function (z) {
       return z.lowerBpm + '–' + z.upperBpm + ' bpm ' + minutesText_(z.seconds);
