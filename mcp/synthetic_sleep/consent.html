@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>수면 요약 공유 · Healine</title>
+  <style>
+    :root { color-scheme: light; --ink: #172c31; --muted: #39545a; --accent: #075b4e; --line: #c4d8d0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: clamp(1rem, 6vw, 4rem); color: var(--ink);
+      background: radial-gradient(ellipse at top right, #dbede3, #f4f6ec 65%); font: 1rem/1.6 "Noto Sans KR", "Noto Sans CJK KR", sans-serif; }
+    main { max-width: 36rem; margin: auto; padding: clamp(1.25rem, 5vw, 3rem); background: #fffefa;
+      box-shadow: 0 1rem 3rem #17433916; border: 1px solid var(--line); border-top: .4rem solid var(--accent); }
+    h1 { margin: .4rem 0 0; font-size: clamp(1.75rem, 6vw, 2.6rem); line-height: 1.2; letter-spacing: -.04em; }
+    .label, .status { color: var(--accent); font-weight: bold; }
+    .intro, dt { color: var(--muted); }
+    dl { margin: 1.5rem 0; }
+    dl div { border-top: 1px solid var(--line); padding: .6rem 0; display: grid; grid-template-columns: 1fr 2fr; gap: .5rem; }
+    dd { margin: 0; font-weight: bold; }
+    aside { padding: .9rem; background: #f7efd7; border-left: .2rem solid #9b7235; }
+    button { padding: .65rem 1.1rem; min-height: 44px; color: white; background: var(--accent); border: 0;
+      border-radius: .3rem; font: inherit; font-weight: bold; cursor: pointer; }
+    button:focus-visible { outline: .18rem solid #24538c; outline-offset: .2rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="label">HEALINE / 합성 데이터 검증</div>
+    <h1>수면 요약 공유</h1>
+    <p class="intro">검증용 계정의 합성 수면 기록만 공유합니다.</p>
+    <dl>
+      <div><dt>공유 대상</dt><dd>@@CLIENT@@</dd></div>
+      <div><dt>공유 항목</dt><dd>내 수면 요약 (읽기 전용)</dd></div>
+      <div><dt>조회 범위</dt><dd>최근 7일 (조회일 포함, UTC)</dd></div>
+      <div><dt>연결 만료</dt><dd>@@EXPIRES@@</dd></div>
+    </dl>
+    <aside>연결을 끊으면 새 조회가 차단됩니다. 에이전트가 이미 받은 응답이나 대화 기록은 Healine에서 지울 수 없습니다.</aside>
+    <p class="status" role="status">@@STATUS@@</p>
+    @@ACTION@@
+  </main>
+</body>
+</html>
