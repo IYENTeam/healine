@@ -272,6 +272,9 @@ test('daily title names half a day where wear could not be determined', () => {
   const title = (wear) => { const { calendar, saved } = calendarFixture(); c.upsertHealineDay_(calendar, [], { ...base, wear }); return saved[0].title; };
   const unknown = title({ contactMinutes: 70, noContactMinutes: 517, unknownMinutes: 853 });
   assert.ok(unknown.endsWith(' · ⌚ 착용 불명 14시간 13분'), unknown);
+  const withHr = title({ contactMinutes: 89, noContactMinutes: 16, unknownMinutes: 945, unknownWithHeartRateMinutes: 855 });
+  assert.ok(withHr.endsWith(' · ⌚ 착용 불명 15시간 45분(심박 수신 14시간 15분)'), withHr);
+  assert.ok(!title({ contactMinutes: 70, noContactMinutes: 517, unknownMinutes: 853, unknownWithHeartRateMinutes: 0 }).includes('심박 수신'));
   assert.ok(!title({ contactMinutes: 70, noContactMinutes: 651, unknownMinutes: 719 }).includes('착용 불명'));
   assert.ok(!title({ contactMinutes: 125, noContactMinutes: 1274, unknownMinutes: 41 }).includes('착용 불명'));
   assert.ok(!title({ contactMinutes: 1, noContactMinutes: 0, unknownMinutes: 1439 }).includes('착용 불명'));
