@@ -193,7 +193,9 @@ function upsertHealineDay_(calendar, events, summary) {
   // Half a day or more without skin contact also reads as a wear gap even when some wear was confirmed.
   else if (summary.wear && summary.wear.noContactMinutes >= 720) title += ' · ⌚ 미착용 ' + minutesText_(summary.wear.noContactMinutes * 60);
   // Half a day or more where wear could not be determined (no heart rate, no contact flag) is also a data gap.
-  else if (summary.wear && summary.wear.unknownMinutes >= 720) title += ' · ⌚ 착용 불명 ' + minutesText_(summary.wear.unknownMinutes * 60);
+  // Heart rate received during those hours means the watch was likely on, only the contact flag was missing.
+  else if (summary.wear && summary.wear.unknownMinutes >= 720) title += ' · ⌚ 착용 불명 ' + minutesText_(summary.wear.unknownMinutes * 60) +
+    (summary.wear.unknownWithHeartRateMinutes > 0 ? '(심박 수신 ' + minutesText_(summary.wear.unknownWithHeartRateMinutes * 60) + ')' : '');
   var cutoffMs = observationCutoffMs_(summary);
   if (cutoffMs !== null) title += ' · ⌛ ' + seoulHourPure_(cutoffMs) + '시 이후 미수신';
   return upsertManagedEvent_(calendar, events, {
