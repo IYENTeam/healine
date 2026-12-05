@@ -51,6 +51,7 @@ var HEALINE = Object.freeze({
     oauthStateExpiresAt: 'POLAR_OAUTH_STATE_EXPIRES_AT',
     lastResult: 'HEALINE_LAST_RESULT',
     lastError: 'HEALINE_LAST_ERROR',
+    lastHeartRateAt: 'HEALINE_LAST_HEART_RATE_AT',
     calendarBackfill: 'HEALINE_CALENDAR_BACKFILL',
     calendarCatchupPending: 'HEALINE_CALENDAR_CATCHUP_PENDING',
     calendarSweepDate: 'HEALINE_CALENDAR_SWEEP_DATE',
