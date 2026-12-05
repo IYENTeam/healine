@@ -396,7 +396,8 @@ function dailyDescription_(summary) {
     '심박 기록이 있는 15분 구간: ' + summary.observedWindows + '/' + summary.totalWindows + '개',
     '활동 조건을 갖춘 15분 구간 중 개인 비교 가능: ' + (summary.comparedWindows || 0) + '/' +
       (summary.comparisonEligibleWindows || 0) + '개',
-    '마지막 심박 시각: ' + (summary.lastHeartRateAt ? formatDateTime_(new Date(summary.lastHeartRateAt)) : '미수신'),
+    '마지막 심박 시각: ' + (summary.lastHeartRateAt ? formatDateTime_(new Date(summary.lastHeartRateAt)) : '미수신' +
+      (summary.previousHeartRateAt ? ' · 직전 수신 ' + formatDateTime_(new Date(summary.previousHeartRateAt)) : '')),
     '빈 구간은 휴식이나 0걸음으로 계산하지 않습니다. Flow 동기화 후 최근 기록과 과거 보충 대상을 다시 반영합니다.');
   lines.push('', '운동 기록');
   if ((summary.workouts || []).length) {

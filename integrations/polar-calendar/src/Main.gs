@@ -208,8 +208,13 @@ function writeHealineRange_(range, data, baseline) {
     hour.source = data.source || 'apps-script';
     upsertHealineHour_(calendar, events, hour); count += 1;
   });
+  var heartRateProperty = HEALINE.propertyKeys.lastHeartRateAt, props = PropertiesService.getUserProperties();
+  var latestHeartRateAt = Number(props.getProperty(heartRateProperty)) || 0;
   var summaries = dates.map(function (date) {
     var summary = buildDailySummary_(date, windows, data);
+    // A day with no heart rate shows when the watch last delivered one, so a sync gap has a visible start.
+    if (summary.lastHeartRateAt) latestHeartRateAt = Math.max(latestHeartRateAt, summary.lastHeartRateAt);
+    else if (latestHeartRateAt && latestHeartRateAt < localDayStartMs_(date)) summary.previousHeartRateAt = latestHeartRateAt;
     if (summary.nightly || summary.sleep || summary.workouts.length || summary.activityMinutes || summary.observedWindows ||
         summary.diagnostics.length || summary.syncWarning || findHealineEvent_(events, 'healineDay', date)) {
       upsertHealineDay_(calendar, events, summary);
@@ -217,6 +222,7 @@ function writeHealineRange_(range, data, baseline) {
     if (summary.sleep) upsertHealineSleep_(calendar, events, summary.sleep);
     return summary;
   });
+  if (latestHeartRateAt) props.setProperty(heartRateProperty, String(latestHeartRateAt));
   return { windows: windows, dates: dates, summaries: summaries, hourlyRecordCount: count, workoutRecordCount: workouts.length };
 }
 
