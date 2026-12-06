@@ -138,6 +138,12 @@ test('a finished day with no hourly observations is titled as a whole-day collec
   c.upsertHealineDay_(calendar,[],day);
   assert.ok(saved[0].title.includes(' · ⌛ 하루 종일 미수신'));
   assert.ok(!saved[0].title.includes('밤 심박 미수신'));
+  assert.ok(!saved[0].title.includes('일째'));
+  day.previousHeartRateAt=Date.parse('2026-11-24T22:10:00+09:00');
+  assert.equal(c.silentStreakNote_(day),'');
+  day.previousHeartRateAt=Date.parse('2026-11-23T21:10:00+09:00');
+  assert.equal(c.silentStreakNote_(day),' (2일째)');
+  delete day.previousHeartRateAt;
   day.hours=[{startMs:Date.parse('2026-11-25T09:00:00+09:00'),endMs:Date.parse('2026-11-25T10:00:00+09:00'),heartRateSampleCount:5,steps:null,activityMinutes:0}];
   assert.equal(c.finishedDayWithoutObservations_(day,Date.parse('2026-11-26T07:30:00+09:00')),false);
 });
