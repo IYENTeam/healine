@@ -168,13 +168,20 @@ function recoveryAnsNote_(summary) {
     ? ' (자율신경 낮음 ' + ans + '/5)' : '';
 }
 
+// Consecutive silent days read as one ongoing gap: count calendar days since the day of the last received heart rate.
+function silentStreakNote_(summary) {
+  if (!summary.previousHeartRateAt) return '';
+  var days = Math.floor((localDayStartMs_(summary.date) + 86400000 - summary.previousHeartRateAt) / 86400000);
+  return days >= 2 ? ' (' + days + '일째)' : '';
+}
+
 function upsertHealineDay_(calendar, events, summary) {
   var title = '🌿 회복 ' + summary.recoveryLabel + recoveryAnsNote_(summary);
   // No recovery plus a night with zero heart-rate windows is a wear/sync gap; say so where it is seen.
   var night = summary.overnightHeartRate;
   var silentDay = finishedDayWithoutObservations_(summary);
   // A finished day with no hourly observation at all is a collection gap for the whole day, not just the night.
-  if (silentDay) title += ' · ⌛ 하루 종일 미수신';
+  if (silentDay) title += ' · ⌛ 하루 종일 미수신' + silentStreakNote_(summary);
   else if (summary.recoveryIndicator === null && night && night.heartRateWindows === 0) title += ' · ⌚ 밤 심박 미수신';
   if (summary.syncWarning) title = '⚠️ 수집 중단 · 회복 ' + summary.recoveryLabel + recoveryAnsNote_(summary);
   if (summary.sleep) {
