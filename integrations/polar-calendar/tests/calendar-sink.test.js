@@ -402,3 +402,16 @@ test('compacted day summary keeps the sleep interval and low Polar sleep scores'
   assert.ok(lines[1].includes('연속성 62 · 효율 관련 64.4 · 긴 각성 관련 38.5 (/100 점수)'));
   assert.equal(c.compactSleepLines_({sleep:null}).length,0);
 });
+
+test('a day summary lists workouts already on the calendar when this run received none', () => {
+  const {c,calendar,saved}=setup();
+  const day=c.buildDailySummary_('2026-12-07',[],{workoutAccess:'granted'});
+  const ev=(tag,start,title)=>({getTag:t=>t===tag?'w'+start:null,getStartTime:()=>new Date(Date.parse(start)),getTitle:()=>title});
+  const events=[ev('healineWorkout','2026-12-07T19:35:00+09:00','🏋️ 기타 실내 운동 · 22분 47초'),
+    ev('healineWorkout','2026-12-07T18:41:00+09:00','🏋️ 근력 운동 · 50분 55초'),
+    ev('healineWorkout','2026-12-08T07:00:00+09:00','🏋️ 달리기 · 10분'),ev('healineHour','2026-12-07T18:00:00+09:00','x')];
+  c.upsertHealineDay_(calendar,events,day);
+  assert.ok(saved[0].title.includes(' · 운동 2회'));
+  assert.ok(saved[0].description.includes('18:41 · 근력 운동 · 50분 55초\n19:35 · 기타 실내 운동 · 22분 47초'));
+  assert.ok(!saved[0].description.includes('Polar에서 반환한 운동 기록이 없습니다'));
+});
