@@ -1,0 +1,25 @@
+{
+  "name": "healine-coach",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "wrangler deploy --dry-run"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@ai-sdk/mcp": "2.0.107",
+    "@ai-sdk/openai": "4.0.126",
+    "agents": "0.34.1",
+    "ai": "7.0.186",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1",
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "wrangler": "4.169.1"
+  }
+}
