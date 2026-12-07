@@ -175,7 +175,18 @@ function silentStreakNote_(summary) {
   return days >= 2 ? ' (' + days + '일째)' : '';
 }
 
+// Workout events already on the calendar for this date, used when this run's Polar response had none,
+// so a day summary written before a later workout sync does not say the day had no workouts.
+function calendarWorkoutsForDate_(events, date) {
+  return events.filter(function (event) {
+    return event.getTag('healineWorkout') && dateKeyPure_(event.getStartTime().getTime()) === date;
+  }).map(function (event) {
+    return { startMs: event.getStartTime().getTime(), title: event.getTitle().replace(/^🏋️\s*/, '') };
+  }).sort(function (a, b) { return a.startMs - b.startMs; });
+}
+
 function upsertHealineDay_(calendar, events, summary) {
+  summary.calendarWorkouts = (summary.workouts || []).length ? [] : calendarWorkoutsForDate_(events, summary.date);
   var title = '🌿 회복 ' + summary.recoveryLabel + recoveryAnsNote_(summary);
   // No recovery plus a night with zero heart-rate windows is a wear/sync gap; say so where it is seen.
   var night = summary.overnightHeartRate;
@@ -190,7 +201,8 @@ function upsertHealineDay_(calendar, events, summary) {
     var sleepScore = validNumber_(summary.sleep.score);
     if (sleepScore !== null) title += ' (점수 ' + Math.round(sleepScore) + ')';
   }
-  if ((summary.workouts || []).length) title += ' · 운동 ' + summary.workouts.length + '회';
+  var workoutCount = (summary.workouts || []).length || summary.calendarWorkouts.length;
+  if (workoutCount) title += ' · 운동 ' + workoutCount + '회';
   // A 7-day load well above the 28-day weekly average is a personal trend worth seeing without opening the card.
   var loadRatio = summary.training ? validNumber_(summary.training.acuteToWeeklyAverageRatio) : null;
   if (loadRatio !== null && loadRatio >= 1.5) title += ' · 📈 7일 부하 주평균의 ' + loadRatio + '배';
@@ -412,6 +424,9 @@ function dailyDescription_(summary) {
       lines.push(clockTime_(w.startMs) + ' · ' + w.sport.label + ' · ' + workoutDurationText_(w.durationSeconds));
     });
     lines.push('운동별 상세 기록은 해당 시간의 🏋️ 일정에 있습니다. 운동 거리·칼로리는 일상 활동과 중복 합산하지 않습니다.');
+  } else if ((summary.calendarWorkouts || []).length) {
+    summary.calendarWorkouts.forEach(function (w) { lines.push(clockTime_(w.startMs) + ' · ' + w.title); });
+    lines.push('이번 Polar 응답에는 없지만 캘린더에 이미 저장된 운동 일정입니다. 상세 기록은 해당 시간의 🏋️ 일정에 있습니다.');
   } else {
     lines.push(summary.workoutAccess === 'needs_connection' ? '운동 조회 권한이 필요합니다. Healine의 Polar 연결에서 추가 허용하세요.' :
       summary.workoutAccess === 'error' ? '운동 조회 실패 · 기존 기록은 유지됩니다.' :
