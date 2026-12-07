@@ -58,6 +58,16 @@ Polar Vantage V3의 데이터를 Google Calendar `Healine 상태`에 기록하�
 
 플랫폼 연결 시 전체 원본은 Healine DB에 남습니다. 캘린더는 분 단위 집계와 비교 근거를 제공하므로 원본 샘플을 완전히 재구성하는 용도는 아닙니다. 일정과의 동시 발생·반복 패턴을 분석할 수 있지만, 이 기록만으로 원인이나 본인이 느낀 스트레스를 확정하지 않습니다.
 
+### 주간 수면 브리핑 1회 검증 (IYEN-48)
+
+`integrations/polar-calendar/scripts/weekly-sleep-briefing.mjs`는 Apps Script 배포에 포함되지 않습니다. 공유 완료가 확인된 뒤에만 서버에서 실행합니다. 준비 단계에서는 `node --test integrations/polar-calendar/tests/weekly-sleep-briefing.test.js`로 합성 응답만 검증합니다.
+
+- 공유 대상 계정에 별도 발급된 `https://www.googleapis.com/auth/calendar.readonly` 액세스 토큰을 사용합니다. 스크립트는 토큰을 발급하거나 갱신하지 않습니다. 실행 전에 승인된 인증 경로에서 계정과 스코프를 확인합니다.
+- 서버 비밀 저장소의 임시 토큰 마운트 경로를 `HEALINE_CALENDAR_TOKEN_FILE`에, 확인된 공유 캘린더 ID를 `HEALINE_CALENDAR_ID`에 설정합니다. 공유 확인 후 `HEALINE_IYEN48_SHARE_CONFIRMED=1`로 `node integrations/polar-calendar/scripts/weekly-sleep-briefing.mjs`를 실행합니다. 집계 결과는 중앙 로그에 수집되지 않는 환경에서만 확인합니다.
+- Calendar API 요청은 지정 기간과 `q=healine-day`로 하루 요약 후보를 좁힙니다. `q`는 자유 텍스트 검색이므로 응답의 날짜와 날짜별 마커를 다시 확인합니다. 후보가 없어도 기간 전체를 다시 읽지 않습니다.
+- 하루 요약에서 지표별 중앙값과 유효 기록 수를 집계합니다. 중간 각성이 포함된 수면 구간을 실제 총 수면 시간으로 간주하지 않습니다. 판독 가능한 요약에 `sleep: null`이 명시된 날만 수면 값 없음으로 집계합니다. 판독하지 못한 날짜는 미확인으로 남기고, 일반적인 수집 오류나 착용 추정으로 날짜별 누락 사유를 단정하지 않습니다.
+- 종료 후 전용 OAuth 연결을 폐기하고 서버 비밀 저장소에서 임시 토큰을 정리합니다. 캘린더 공유 해제는 소유자와 확인합니다.
+
 ## 비교 기준
 
 이 규칙은 비슷한 상황에서 관측된 심박을 비교하는 **표시 규칙**입니다. 심리적 스트레스 분류기나 확률 모델이 아닙니다. [연구·SDK 검토와 설계 근거](../../docs/deployment/polar-calendar-evidence.mdx)를 참고하세요.
