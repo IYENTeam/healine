@@ -216,20 +216,23 @@ function contactMinutes_(intervals, start, end, contact) {
 
 // Worn quarters report heart rate about once a minute; fewer than this in 15 minutes is too sparse to count as wear.
 var SPARSE_CONTACT_MAX_HR_SAMPLES = 5;
+// Beat-to-beat intervals are only measured on the wrist; about a minute of them proves wear even when heart-rate samples are sparse.
+var WORN_MIN_PPI_INTERVALS = 60;
 
 function attachQuarterContext_(row, data, ppiByStart) {
   var contacts = data.skinContacts || [];
+  var ppi = ppiByStart[row.startMs];
   if (contacts.length) {
     var worn = contactMinutes_(contacts, row.startMs, row.endMs, true);
     var off = Math.min(15 - worn, contactMinutes_(contacts, row.startMs, row.endMs, false));
     // A watch left on a desk can still flag contact with a few stray heart-rate samples; with no steps that is not wear.
-    var stray = worn > 0 && row.steps === 0 && row.heartRateSampleCount < SPARSE_CONTACT_MAX_HR_SAMPLES ? worn : 0;
+    var stray = worn > 0 && row.steps === 0 && row.heartRateSampleCount < SPARSE_CONTACT_MAX_HR_SAMPLES &&
+      !(ppi && ppi.validIntervals >= WORN_MIN_PPI_INTERVALS) ? worn : 0;
     row.wear = { contactMinutes: worn - stray, noContactMinutes: off + stray, unknownMinutes: 15 - worn - off,
       strayContactMinutes: stray };
   } else {
     row.wear = null;
   }
-  var ppi = ppiByStart[row.startMs];
   row.ppi = ppi ? { samples: ppi.samples, validIntervals: ppi.validIntervals, pairs: ppi.pairs, rmssdMs: ppi.rmssdMs } : null;
   return row;
 }
