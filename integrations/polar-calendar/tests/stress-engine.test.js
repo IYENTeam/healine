@@ -234,4 +234,12 @@ test('contact with no steps and stray heart rate counts as no wear', () => {
   assert.equal(quarter({ steps: 40, heartRateSampleCount: 2 }).wear.contactMinutes, 15);
   assert.equal(quarter({ steps: null, heartRateSampleCount: 0 }).wear.contactMinutes, 15);
   assert.equal(c.sumWear_([Object.assign(desk, { heartRateSampleCount: 3 })]).strayContactMinutes, 15);
+  // 12/09 05:00: sparse heart rate during sleep, but ~900 wrist PPI intervals per quarter prove wear.
+  const sleeping = c.attachQuarterContext_({ startMs: start, endMs: start + 900000, steps: 0, heartRateSampleCount: 3 },
+    data, { [start]: { samples: 905, validIntervals: 900, pairs: 899, rmssdMs: 32 } });
+  assert.equal(sleeping.wear.contactMinutes, 15);
+  assert.equal(sleeping.wear.strayContactMinutes, 0);
+  const fewBeats = c.attachQuarterContext_({ startMs: start, endMs: start + 900000, steps: 0, heartRateSampleCount: 3 },
+    data, { [start]: { samples: 20, validIntervals: 20, pairs: 19, rmssdMs: null } });
+  assert.equal(fewBeats.wear.strayContactMinutes, 15);
 });
