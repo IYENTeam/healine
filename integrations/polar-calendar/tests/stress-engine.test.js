@@ -203,6 +203,12 @@ test('missing recovery names an overnight with no heart rate, but not a partly r
   assert.equal(partial.overnightHeartRate.heartRateWindows, 1);
   assert.doesNotMatch(partial.guidance, /00–06시/);
   assert.equal(c.buildDailySummary_('2026-09-17', [], {}).overnightHeartRate, null);
+  const day = Array.from({length: 96}, (_, i) => ({startMs: night + i * 900000, heartRateSampleCount: 0}));
+  const silent = c.buildDailySummary_('2026-09-17', day, {});
+  assert.match(silent.guidance, /하루 15분 구간 96개 전체에 심박이 한 번도/);
+  assert.doesNotMatch(silent.guidance, /00–06시/);
+  day[50].heartRateSampleCount = 3;
+  assert.match(c.buildDailySummary_('2026-09-17', day, {}).guidance, /00–06시 15분 구간 24개/);
 });
 
 test('unknown skin contact is split by whether heart rate still arrived', () => {
