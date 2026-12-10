@@ -266,8 +266,13 @@ function summarizeOvernightHeartRate_(rows) {
     heartRateWindows: night.filter(function (r) { return r.heartRateSampleCount > 0; }).length };
 }
 
-function missingRecoveryGuidance_(overnight) {
+function missingRecoveryGuidance_(overnight, rows) {
   var base = '오늘 날짜의 회복 기록이 아직 없습니다. 어제 값을 오늘 상태로 사용하지 않습니다.';
+  var silentDay = rows.length > (overnight ? overnight.windows : 0) &&
+    rows.every(function (r) { return !(r.heartRateSampleCount > 0); });
+  if (silentDay) {
+    return base + ' 하루 15분 구간 ' + rows.length + '개 전체에 심박이 한 번도 들어오지 않았습니다. 시계 착용·Flow 동기화 여부를 확인하세요.';
+  }
   if (overnight && overnight.heartRateWindows === 0) {
     return base + ' 00–06시 15분 구간 ' + overnight.windows + '개에 심박이 한 번도 들어오지 않았습니다. 밤사이 착용·동기화 여부를 확인하세요.';
   }
@@ -321,7 +326,7 @@ function buildDailySummary_(date, windows, data) {
       ? '일정 사이 쉬는 시간을 먼저 확보하고, 운동 강도는 오늘 느끼는 피로와 함께 결정하세요.'
       : indicator !== null
         ? '회복 기록과 현재 몸 상태가 일치하는지 확인하고 오늘 일정을 조절하세요.'
-        : missingRecoveryGuidance_(overnight)
+        : missingRecoveryGuidance_(overnight, rows)
   };
 }
 
