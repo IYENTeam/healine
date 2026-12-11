@@ -169,10 +169,20 @@ function recoveryAnsNote_(summary) {
 }
 
 // Consecutive silent days read as one ongoing gap: count calendar days since the day of the last received heart rate.
+function silentDays_(summary) {
+  if (!summary.previousHeartRateAt) return 0;
+  return Math.floor((localDayStartMs_(summary.date) + 86400000 - summary.previousHeartRateAt) / 86400000);
+}
+
 function silentStreakNote_(summary) {
-  if (!summary.previousHeartRateAt) return '';
-  var days = Math.floor((localDayStartMs_(summary.date) + 86400000 - summary.previousHeartRateAt) / 86400000);
+  var days = silentDays_(summary);
   return days >= 2 ? ' (' + days + '일째)' : '';
+}
+
+// Polar answers 200 with no workouts for days the watch has not synced, so those days count as "확인" yet may hide workouts.
+function trainingSilentNote_(summary) {
+  var days = Math.min(silentDays_(summary), 7);
+  return days >= 1 ? '심박 미수신 ' + days + '일이 최근 7일에 포함됩니다. 동기화 전 운동은 부하와 비율에 아직 빠져 있을 수 있습니다.' : '';
 }
 
 // Workout events already on the calendar for this date, used when this run's Polar response had none,
@@ -530,6 +540,8 @@ function trainingLines_(summary) {
     lines.push('28일 야간 HRV 변화 중앙값: 운동 후 밤 ' +
       (after.medianPercent === null ? '비교 부족' : signed_(after.medianPercent) + '%') + ' (' + after.nights + '밤) · 운동 없는 밤 ' +
       (without.medianPercent === null ? '비교 부족' : signed_(without.medianPercent) + '%') + ' (' + without.nights + '밤)');
+    var silentNote = trainingSilentNote_(summary);
+    if (silentNote) lines.push(silentNote);
   }
   if (r && r.hrvCv !== null) lines.push('야간 HRV 7일 변동계수 ' + round_(r.hrvCv * 100, 1) + '%' +
     (r.score !== null && r.score !== undefined ? ' · Healine 회복 탄력성 ' + r.score + '/100' : '') + ' (낮을수록 밤마다 일정)');

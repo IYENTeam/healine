@@ -137,6 +137,23 @@ test('available weekly load averages retain their observed day counts', () => {
   }
 });
 
+test('silent days inside the 7-day load window are called out under the load lines', () => {
+  const { context: c } = paired();
+  const description = (previousHeartRateAt) => {
+    const { calendar, saved } = calendarFixture();
+    const summary = c.buildDailySummary_('2026-12-11', [], { training: [{ date: '2026-12-11', sessions7: 2, durationSeconds7: 4422,
+      cardioLoad7: 51.4, workoutCollectionCoveredDays7: 7, workoutCollectionCoveredDays28: 28, cardioLoad28WeeklyAverage: 94.6,
+      acuteToWeeklyAverageRatio: 0.54, heartRateZones7: [],
+      nightRmssdChange28: { afterWorkout: { nights: 4, medianPercent: -3.5 }, withoutWorkout: { nights: 1, medianPercent: null } } }] });
+    if (previousHeartRateAt) summary.previousHeartRateAt = Date.parse(previousHeartRateAt);
+    c.upsertHealineDay_(calendar, [], summary);
+    return saved[0].description;
+  };
+  assert.ok(description('2026-12-09T10:40:34+09:00').includes('심박 미수신 2일이 최근 7일에 포함됩니다.'));
+  assert.ok(description('2026-11-01T10:00:00+09:00').includes('심박 미수신 7일이'));
+  assert.ok(!description(null).includes('심박 미수신'));
+});
+
 test('a 7-day load at 1.5x the weekly average or more shows in the day title', () => {
   const { context: c } = paired();
   const title = (ratio) => {
