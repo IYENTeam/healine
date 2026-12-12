@@ -109,8 +109,8 @@ function hourlyTitle_(hour) {
     // A few minutes of contact inside a mostly no-contact hour is not a resting hour, so wear is named first.
     hourMostlyUnworn_(hour) ? '⌚ 대부분 미착용' : '🫀 심박 기록';
   if (hour.medianHeartRate !== null) title += ' · ' + hour.medianHeartRate + ' bpm';
-  // Zero steps while the watch was off is missing data, not a still hour, so the count is left out.
-  var unwornNoSteps = /^⌚ (대부분 )?미착용/.test(title) && hour.steps === 0;
+  // Zero steps while the watch was off or sent no heart rate is missing data, not a still hour, so the count is left out.
+  var unwornNoSteps = /^⌚ ((대부분 )?미착용|심박 미수신)/.test(title) && hour.steps === 0;
   if (hour.steps !== null && !unwornNoSteps) title += ' · ' + hour.steps + '보';
   return title;
 }
