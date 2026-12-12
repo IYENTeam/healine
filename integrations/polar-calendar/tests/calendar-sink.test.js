@@ -306,7 +306,7 @@ test('polling publishes observed zero activity without heart rate and skips empt
     stepSamples:[{timestampMs:Date.parse('2026-09-17T14:00:00+09:00'),steps:0}],sleeps:[]});
   assert.equal(c.runHealine().hourlyRecordCount,1);
   const hourly=saved.filter(e=>e.tags.healineHour);
-  assert.equal(hourly.length,1);assert.equal(hourly[0].title,'⌚ 심박 미수신 · 0보');
+  assert.equal(hourly.length,1);assert.equal(hourly[0].title,'⌚ 심박 미수신');
   const data=calendarData(hourly[0].description);
   assert.equal(data.quarters[0].heartRate.medianBpm,null);
   assert.equal(data.quarters[0].activity.observedSteps,0);
@@ -365,10 +365,11 @@ test('hourly title needs sustained movement before calling an hour active', () =
   assert.equal(c.hourlyTitle_(hour({steps:100})),'🚶 활동 기록 · 72 bpm · 100보');
   assert.equal(c.hourlyTitle_(hour({steps:822,workoutMinutes:45})),'🏋️ 운동 중 기록 · 72 bpm · 822보');
   assert.equal(c.hourlyTitle_(hour({steps:1068,workoutMinutes:15})),'🚶 활동 기록 · 72 bpm · 1068보');
-  assert.equal(c.hourlyTitle_(hour({medianHeartRate:null})),'⌚ 심박 미수신 · 0보');
+  assert.equal(c.hourlyTitle_(hour({medianHeartRate:null})),'⌚ 심박 미수신');
+  assert.equal(c.hourlyTitle_(hour({medianHeartRate:null,steps:42})),'⌚ 심박 미수신 · 42보');
   assert.equal(c.hourlyTitle_(hour({medianHeartRate:null,wear:{contactMinutes:4,noContactMinutes:56,unknownMinutes:0}})),'⌚ 미착용');
   assert.equal(c.hourlyTitle_(hour({medianHeartRate:null,steps:240,wear:{contactMinutes:4,noContactMinutes:56,unknownMinutes:0}})),'🚶 활동 기록 · 240보');
-  assert.equal(c.hourlyTitle_(hour({medianHeartRate:null,wear:{contactMinutes:0,noContactMinutes:29,unknownMinutes:31}})),'⌚ 심박 미수신 · 0보');
+  assert.equal(c.hourlyTitle_(hour({medianHeartRate:null,wear:{contactMinutes:0,noContactMinutes:29,unknownMinutes:31}})),'⌚ 심박 미수신');
   assert.equal(c.hourlyTitle_(hour({wear:{contactMinutes:12,noContactMinutes:48,unknownMinutes:0}})),'⌚ 대부분 미착용 · 72 bpm');
   assert.equal(c.hourlyTitle_(hour({steps:40,wear:{contactMinutes:12,noContactMinutes:48,unknownMinutes:0}})),'⌚ 대부분 미착용 · 72 bpm · 40보');
   assert.equal(c.hourlyTitle_(hour({wear:{contactMinutes:40,noContactMinutes:20,unknownMinutes:0}})),'🫀 심박 기록 · 72 bpm · 0보');
