@@ -269,6 +269,8 @@ test('daily title flags a day with under an hour of confirmed wear', () => {
   assert.ok(title({ contactMinutes: 1, noContactMinutes: 648, unknownMinutes: 791 }).endsWith(' · ⌚ 착용 확인 1분'));
   assert.ok(!title({ contactMinutes: 600, noContactMinutes: 0, unknownMinutes: 840 }).includes('착용 확인'));
   assert.ok(!title(null).includes('착용 확인'));
+  assert.ok(title({ contactMinutes: 8, noContactMinutes: 20, unknownMinutes: 1412, unknownWithHeartRateMinutes: 1157 })
+    .endsWith(' · ⌚ 착용 확인 8분(심박 수신 19시간 17분)'));
 });
 
 test('daily title flags half a day or more without skin contact', () => {
