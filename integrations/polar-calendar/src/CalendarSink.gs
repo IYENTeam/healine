@@ -544,6 +544,11 @@ function trainingLines_(summary) {
       (without.medianPercent === null ? '비교 부족' : signed_(without.medianPercent) + '%') + ' (' + without.nights + '밤)');
     var silentNote = trainingSilentNote_(summary);
     if (silentNote) lines.push(silentNote);
+    var unstopped = summary.unstoppedWorkouts7 || [];
+    if (unstopped.length) lines.push('종료 누락 의심 운동 ' + unstopped.length + '회(' + unstopped.map(function (w) {
+      return workoutDurationText_(w.durationSeconds) + (w.trainingLoad && w.trainingLoad.cardioLoad !== undefined
+        ? ', 부하 ' + round_(w.trainingLoad.cardioLoad, 1) : '');
+    }).join(' · ') + ')가 위 7일 합에 그대로 들어 있습니다. 실제 종료 시각을 고치면 부하와 비율이 달라질 수 있습니다.');
   }
   if (r && r.hrvCv !== null) lines.push('야간 HRV 7일 변동계수 ' + round_(r.hrvCv * 100, 1) + '%' +
     (r.score !== null && r.score !== undefined ? ' · Healine 회복 탄력성 ' + r.score + '/100' : '') + ' (낮을수록 밤마다 일정)');
