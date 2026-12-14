@@ -154,6 +154,25 @@ test('silent days inside the 7-day load window are called out under the load lin
   assert.ok(!description(null).includes('심박 미수신'));
 });
 
+test('a likely unstopped workout inside the 7-day load window is called out under the load lines', () => {
+  const { context: c } = paired();
+  const workout = (start, durationSeconds) => ({ id: start, startMs: Date.parse(start), endMs: Date.parse(start) + durationSeconds * 1000,
+    durationSeconds, trainingLoad: { cardioLoad: 120.189 } });
+  const description = (workouts) => {
+    const { calendar, saved } = calendarFixture();
+    const summary = c.buildDailySummary_('2026-12-14', [], { workouts, training: [{ date: '2026-12-14', sessions7: 2, durationSeconds7: 19560,
+      cardioLoad7: 148.9, workoutCollectionCoveredDays7: 7, workoutCollectionCoveredDays28: 28, cardioLoad28WeeklyAverage: 119.8,
+      acuteToWeeklyAverageRatio: 1.24, heartRateZones7: [],
+      nightRmssdChange28: { afterWorkout: { nights: 4, medianPercent: -3.5 }, withoutWorkout: { nights: 1, medianPercent: null } } }] });
+    c.upsertHealineDay_(calendar, [], summary);
+    return saved[0].description;
+  };
+  assert.ok(description([workout('2026-12-13T19:31:17+09:00', 16382)])
+    .includes('종료 누락 의심 운동 1회(4시간 33분 2초, 부하 120.2)가 위 7일 합에 그대로 들어 있습니다.'));
+  assert.ok(!description([workout('2026-12-13T19:31:17+09:00', 3600)]).includes('종료 누락 의심'));
+  assert.ok(!description([workout('2026-12-07T19:31:17+09:00', 16382)]).includes('종료 누락 의심'));
+});
+
 test('a 7-day load at 1.5x the weekly average or more shows in the day title', () => {
   const { context: c } = paired();
   const title = (ratio) => {

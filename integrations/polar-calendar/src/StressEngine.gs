@@ -292,6 +292,11 @@ function buildDailySummary_(date, windows, data) {
   return {
     date: date, windows: rows, nightly: nightly, sleep: sleep,
     workouts: (data.workouts || []).filter(function (workout) { return dateKeyPure_(workout.startMs) === date; }),
+    // Sessions in the 7-day load window that ran 3h+ (likely never stopped); their load is counted as recorded.
+    unstoppedWorkouts7: (data.workouts || []).filter(function (workout) {
+      var day = dateKeyPure_(workout.startMs);
+      return day > addIsoDays_(date, -7) && day <= date && workoutLooksUnstopped_(workout);
+    }),
     workoutAccess: data.workoutAccess || 'unknown',
     sleepComparison: compareSleepHistory_(date, sleep, data.sleepHistory || data.sleeps || []),
     nightComparison: compareNightlyHistory_(date, nightly, data.nightlyHistory || data.nightlyRecharges || []),
