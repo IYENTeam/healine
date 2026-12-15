@@ -88,6 +88,11 @@ function compactHourlyDescription_(hour) {
   return lines.join('\n');
 }
 
+function flatMetWithoutHeartRate_(row) {
+  return row.status === 'NO_DATA' && row.metMinutes > 0 && row.maxMet !== null && row.maxMet < 1 &&
+    Math.abs(row.maxMet - row.averageMet) < 0.01;
+}
+
 // A lone MET >= 2 sample occurs even during sleep, so one active minute is not enough to label the hour.
 function hourLooksActive_(hour) {
   return hour.activeMinutes >= 5 || hour.steps >= 100;
@@ -146,6 +151,8 @@ function hourlyDescription_(hour) {
     lines.push('  심박 ' + row.heartRateSampleCount + '개 · 실제 측정 ' + measurementRange_(row.firstHeartRateAt, row.lastHeartRateAt));
     lines.push('  평균 MET ' + displayValue_(row.averageMet) + ' · 최대 MET ' + displayValue_(row.maxMet) +
       ' · MET 2 이상 관측 ' + (row.metMinutes ? row.activeMinutes + '분' : '미수신'));
+    // A constant sub-1 MET with no heart rate is the watch's filler value, not observed rest, so it is flagged.
+    if (flatMetWithoutHeartRate_(row)) lines.push('  MET가 ' + row.maxMet + '로 일정하고 심박이 없어 고정값일 수 있습니다 · 휴식 근거로 쓰지 않습니다');
     lines.push('  활동 기록 ' + row.metMinutes + '/15분 · 걸음 ' +
       (row.steps === null ? '미수신' : row.steps + '보') + ' (걸음 기록 ' + row.stepMinutes + '/15분)');
     if (row.wear) lines.push('  착용(피부 접촉) ' + row.wear.contactMinutes + '분 · 미착용 ' + row.wear.noContactMinutes +

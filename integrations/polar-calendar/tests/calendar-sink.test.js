@@ -416,3 +416,12 @@ test('a day summary lists workouts already on the calendar when this run receive
   assert.ok(saved[0].description.includes('18:41 · 근력 운동 · 50분 55초\n19:35 · 기타 실내 운동 · 22분 47초'));
   assert.ok(!saved[0].description.includes('Polar에서 반환한 운동 기록이 없습니다'));
 });
+
+test('flat sub-1 MET without heart rate is flagged as a filler value', () => {
+  const { context:c } = load({CalendarApp:{EventColor:{}}});
+  const row = o => Object.assign({status:'NO_DATA',metMinutes:15,averageMet:0.88,maxMet:0.875}, o);
+  assert.equal(c.flatMetWithoutHeartRate_(row({})), true);
+  assert.equal(c.flatMetWithoutHeartRate_(row({maxMet:1.6})), false);
+  assert.equal(c.flatMetWithoutHeartRate_(row({status:'ACTIVE'})), false);
+  assert.equal(c.flatMetWithoutHeartRate_(row({metMinutes:0,averageMet:null,maxMet:null})), false);
+});
