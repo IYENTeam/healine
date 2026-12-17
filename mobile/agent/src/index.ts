@@ -11,6 +11,7 @@ import {
   type GatewayEnv,
 } from "./gateway";
 import { fetchMcp } from "./mcp-fetch";
+import { applySleepResults } from "./sleep-cards";
 import { kstDate, withTurnDate } from "./turn-date";
 
 const toolNames = [
@@ -105,8 +106,15 @@ export class HealineCoach extends Agent<GatewayEnv> {
           maxOutputTokens: 3000,
           abortSignal: signal,
         });
-        const text = answer.text.trim();
-        if (answer.finishReason !== "stop" || !text || text.length > 100_000)
+        const draft = answer.text.trim();
+        if (answer.finishReason !== "stop" || !draft || draft.length > 100_000)
+          return result(502, { error: "incomplete_reply" });
+        const text = applySleepResults(
+          draft,
+          today,
+          answer.steps.flatMap((step) => step.toolResults),
+        );
+        if (text.length > 100_000)
           return result(502, { error: "incomplete_reply" });
         await this.ctx.storage.put({
           [key]: { input, text },
