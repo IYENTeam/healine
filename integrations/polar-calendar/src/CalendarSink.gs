@@ -457,7 +457,7 @@ function dailyDescription_(summary) {
       UNTRACKED_ACTIVE_MIN_HR + ' bpm 이상이 이어진 시간):');
     spans.forEach(function (span) {
       lines.push(clockTime_(span.startMs) + '–' + clockTime_(span.endMs) + ' · 걸음 ' + span.steps + '보 · 심박 중앙값 ' +
-        span.minHeartRate + '–' + span.maxHeartRate + ' bpm');
+        spanHeartRateText_(span));
     });
     lines.push('Polar 운동 세션으로 저장되지 않은 활동일 수 있습니다. 강도 판정이 아니라 기록 누락 확인용입니다.');
   }
@@ -505,6 +505,11 @@ var UNTRACKED_ACTIVE_MIN_STEPS = 1000;
 var UNTRACKED_ACTIVE_MIN_HR = 90;
 
 // Consecutive hours with many steps and raised heart rate that no Polar workout overlaps.
+function spanHeartRateText_(span) {
+  return span.minHeartRate === span.maxHeartRate ? span.minHeartRate + ' bpm' :
+    span.minHeartRate + '–' + span.maxHeartRate + ' bpm';
+}
+
 function untrackedActiveSpans_(summary) {
   var workouts = summary.workouts || [], spans = [], current = null;
   (summary.hours || []).slice().sort(function (a, b) { return a.startMs - b.startMs; }).forEach(function (hour) {
