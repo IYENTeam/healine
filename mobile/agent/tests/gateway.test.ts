@@ -194,6 +194,9 @@ test("desktop staging uses exact-origin CORS and delegates Google authorization 
   assert.equal(coaching.headers.get("Access-Control-Allow-Origin"), webOrigin);
   assert.deepEqual(await coaching.json(), { threadId: id, text: "A plan" });
   assert.deepEqual(routes, [JSON.stringify(["allowed-subject", id])]);
+  delete env.HEALINE_MODEL_API_KEY;
+  assert.equal((await send("session")).status, 200);
+  assert.equal((await send("turn")).status, 503);
   delete env.HEALINE_AUTH;
   assert.equal((await send("session")).status, 503);
 });

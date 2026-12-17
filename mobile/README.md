@@ -28,6 +28,14 @@ The app posts to the Worker at `/v1/coach/turn`. The Worker authenticates each t
 
 Run `npm ci --prefix agent`, then `npm --prefix agent run typecheck`, `npm --prefix agent test` and `npm --prefix agent run build` from `mobile/`. The last command bundles the Worker without deploying it.
 
+## Deploy only to the isolated desktop staging environment
+
+Use clean checkouts at the two approved PR head SHAs. Do not deploy the default Wrangler configs. In ptbook `mcps/ptbook`, use `wrangler.staging.jsonc` for the Worker and the `ptbook-staging` D1. Verify the D1 and R2 targets before applying `d1 migrations apply ptbook-staging --remote -c wrangler.staging.jsonc` and `d1 execute ptbook-staging --remote -c wrangler.staging.jsonc --file fixtures/staging-sleep.sql`. The latter installs only synthetic November 6-7 KST sleep; never copy an operational D1 dump. Configure the deployer's staging-only media credentials separately if testing media.
+
+In healine `mobile/agent`, deploy `wrangler.auth.staging.jsonc` as a private service before deploying `wrangler.staging.jsonc` for the Agent. Set `GOOGLE_ALLOWED_EMAIL` on the auth Worker and `PTBOOK_STAGING_ALLOWED_SUB` on both auth and ptbook to the designated account's Google subject, confirmed by the tester in a private session. Provision the same fresh random `PTBOOK_STAGING_JWT_SECRET` (at least 32 bytes) only on those two staging Workers. Without these bindings authentication fails closed. The Agent uses the checked-in LiteLLM URL and model; set only the dedicated key as `HEALINE_MODEL_API_KEY` on the Agent. Login can be checked without the model key; turns require it. Use each staging config explicitly with `wrangler deploy -c <config> --tag <sha>` and with Worker secret commands.
+
+Build Expo web from the healine SHA with `npm run bundle:web` and the public variables documented above (use the same client ID as `wrangler.auth.staging.jsonc`). Publish `dist` to `healine-staging-web-pages` on its production branch to serve the fixed staging URL, tagging it with `--commit-hash <sha>`. Report the Pages URL, source SHAs and actual deployed Worker versions. Never put credentials or test tokens in deployment evidence.
+
 ## Desktop browser acceptance
 
 - In the development preview, compare all four titles and states against the approved light and dark designs in desktop Expo web. In the two broken-card examples, check that only the middle slot becomes text. The valid failed sleep card must still show 조회 실패 inside its card.

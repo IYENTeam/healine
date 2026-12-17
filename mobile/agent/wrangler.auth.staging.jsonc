@@ -1,0 +1,11 @@
+{
+  "name": "healine-auth-staging",
+  "main": "src/staging-auth.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "GOOGLE_CLIENT_ID": "498074198196-tl66v5gq4vd3uk8feof1r06ie2paiu97.apps.googleusercontent.com",
+  },
+}

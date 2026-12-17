@@ -3,7 +3,13 @@ import { experimental_createMCPClient } from "@ai-sdk/mcp";
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, stepCountIs, type ModelMessage } from "ai";
 import prompt from "../coach.md";
-import { handleTurn, mcpUrl, result, type GatewayEnv } from "./gateway";
+import {
+  handleTurn,
+  mcpUrl,
+  modelBaseUrl,
+  result,
+  type GatewayEnv,
+} from "./gateway";
 import { fetchMcp } from "./mcp-fetch";
 import { kstDate, withTurnDate } from "./turn-date";
 
@@ -56,7 +62,8 @@ export class HealineCoach extends Agent<GatewayEnv> {
       const url = mcpUrl(this.env.PTBOOK_MCP_URL);
       const apiKey = this.env.HEALINE_MODEL_API_KEY;
       const modelId = this.env.HEALINE_MODEL;
-      if (!url || !apiKey || !modelId)
+      const baseURL = modelBaseUrl(this.env.HEALINE_MODEL_BASE_URL);
+      if (!url || !apiKey || !modelId || baseURL === null)
         return result(503, { error: "coach_not_configured" });
       const history =
         (await this.ctx.storage.get<ModelMessage[]>("history")) ?? [];
@@ -85,7 +92,10 @@ export class HealineCoach extends Agent<GatewayEnv> {
           { role: "user", content: input },
         ];
         const answer = await generateText({
-          model: createOpenAI({ apiKey }).responses(modelId),
+          model: createOpenAI({
+            apiKey,
+            ...(baseURL ? { baseURL } : {}),
+          }).responses(modelId),
           system: `Today in Asia/Seoul is ${today}.\n\n${prompt}`,
           messages,
           tools,

@@ -18,6 +18,7 @@ export interface GatewayEnv {
   HEALINE_AUTH?: Fetcher;
   HEALINE_STAGING_WEB_ORIGIN?: string;
   HEALINE_MODEL?: string;
+  HEALINE_MODEL_BASE_URL?: string;
   HEALINE_MODEL_API_KEY?: string;
   PTBOOK_MCP_URL?: string;
   HEALINE_DB?: D1Database;
@@ -30,6 +31,11 @@ export function result(status: number, body: object) {
     status,
     headers: { "Cache-Control": "no-store" },
   });
+}
+
+export function modelBaseUrl(value?: string) {
+  if (value === undefined) return undefined;
+  return value === "https://llm.iyen.dev/v1" ? value : null;
 }
 
 export function mcpUrl(value?: string) {
@@ -112,11 +118,13 @@ async function handleCoach(request: Request, env: GatewayEnv, login: boolean) {
     return result(401, { error: "unauthorized" });
   if (
     !env.HEALINE_AUTH ||
-    !env.HEALINE_MODEL_API_KEY ||
-    !env.HEALINE_MODEL ||
-    !env.HEALINE_DB ||
-    !env.HEALINE_MEDIA ||
-    !mcpUrl(env.PTBOOK_MCP_URL)
+    (!login &&
+      (!env.HEALINE_MODEL_API_KEY ||
+        !env.HEALINE_MODEL ||
+        modelBaseUrl(env.HEALINE_MODEL_BASE_URL) === null ||
+        !env.HEALINE_DB ||
+        !env.HEALINE_MEDIA ||
+        !mcpUrl(env.PTBOOK_MCP_URL)))
   )
     return result(503, { error: "coach_not_configured" });
 
