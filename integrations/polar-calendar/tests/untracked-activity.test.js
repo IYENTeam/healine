@@ -19,6 +19,13 @@ test('merges consecutive high-step raised-HR hours that no workout overlaps', ()
   assert.equal(spans[1].maxHeartRate, 103);
 });
 
+test('shows a single-hour span heart rate as one value instead of a same-value range', () => {
+  const { context: c } = load();
+  const [span] = c.untrackedActiveSpans_({ hours: [hour(12, 91, 1387)], workouts: [] });
+  assert.equal(c.spanHeartRateText_(span), '91 bpm');
+  assert.equal(c.spanHeartRateText_({ minHeartRate: 91, maxHeartRate: 103 }), '91–103 bpm');
+});
+
 test('skips hours overlapping a workout and missing values', () => {
   const { context: c } = load();
   const hours = [hour(8, 93, 2421), hour(9, null, 3000), hour(10, 120, null)];
