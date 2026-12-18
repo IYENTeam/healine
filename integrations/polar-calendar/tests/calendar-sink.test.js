@@ -263,6 +263,21 @@ test('dense comparisons survive Calendar truncation and long notes are never sil
   assert.equal(event.mutations,mutations);
 });
 
+test('daily collection status collapses identical failures across every kind into one line', () => {
+  const {c}=setup();
+  const diag=(kind,code,http)=>({date:'2026-09-18',kind,status:'failed',code,http_status:http});
+  const all=c.dailyDescription_(c.buildDailySummary_('2026-09-18',[],{source:'healine-platform',
+    diagnostics:[diag('activity','no_days',200),diag('heart_rate','no_days',200),diag('sleep','no_days',200)]}));
+  assert.ok(all.includes('전체 3개 항목(활동·걸음, 심박, 수면): Polar 응답에 해당 날짜가 없음 (200)'));
+  assert.ok(!all.includes('심박: Polar'));
+  const mixed=c.dailyDescription_(c.buildDailySummary_('2026-09-18',[],{source:'healine-platform',
+    diagnostics:[diag('activity','no_days',200),diag('heart_rate','http_error',500),
+      {date:'2026-09-18',kind:'sleep',status:'processed',code:'ok',http_status:200}]}));
+  assert.ok(mixed.includes('활동·걸음: Polar 응답에 해당 날짜가 없음 (200)'));
+  assert.ok(mixed.includes('심박: Polar 조회 실패 (500)'));
+  assert.ok(!mixed.includes('전체 '));
+});
+
 test('daily exports retain dated overnight values, observed ranges and missing-versus-zero context', () => {
   const {c}=setup();
   const day=c.buildDailySummary_('2026-09-17',observedWindows(c),{
