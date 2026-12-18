@@ -489,10 +489,17 @@ function dailyDescription_(summary) {
     var reasons = { no_days: 'Polar 응답에 해당 날짜가 없음', no_samples: '날짜 기록은 있으나 상세 샘플이 없음',
       invalid_samples: '샘플의 값·시간 형식 확인 필요', unexpected_schema: '응답 구조 확인 필요',
       http_error: 'Polar 조회 실패', processing_error: '플랫폼 재처리 대기', partial: '일부 유효하지 않은 샘플 제외' };
-    (summary.diagnostics || []).forEach(function (entry) {
-      if (entry.code !== 'ok') lines.push((names[entry.kind] || entry.kind) + ': ' +
-        (reasons[entry.code] || entry.status) + (entry.http_status ? ' (' + entry.http_status + ')' : ''));
+    var diagnostics = summary.diagnostics || [], issues = [];
+    diagnostics.forEach(function (entry) {
+      if (entry.code !== 'ok') issues.push({ name: names[entry.kind] || entry.kind,
+        reason: (reasons[entry.code] || entry.status) + (entry.http_status ? ' (' + entry.http_status + ')' : '') });
     });
+    // When every kind fails the same way, one line says it instead of repeating the reason per kind.
+    var sameReason = issues.length > 1 && issues.length === diagnostics.length &&
+      issues.every(function (issue) { return issue.reason === issues[0].reason; });
+    if (sameReason) lines.push('전체 ' + issues.length + '개 항목(' + issues.map(function (issue) { return issue.name; }).join(', ') +
+      '): ' + issues[0].reason);
+    else issues.forEach(function (issue) { lines.push(issue.name + ': ' + issue.reason); });
   }
   lines.push('', '출처: Polar AccessLink v4 / Nightly Recharge',
     'https://support.polar.com/en/nightly-recharge-recovery-measurement',
