@@ -1,0 +1,19 @@
+{
+  "name": "healine-agent-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "durable_objects": {
+    "bindings": [{ "name": "HEALINE_COACH", "class_name": "HealineCoach" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HealineCoach"] }],
+  "vars": {
+    "PTBOOK_MCP_URL": "https://ptbook-staging.invalid/mcp/",
+    "HEALINE_MODEL": "",
+  },
+  // Add staging-only HEALINE_DB (D1), HEALINE_MEDIA (R2) and HEALINE_AUTH
+  // (a private Service Binding) in the deployment config. Do not use production IDs.
+}

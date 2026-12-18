@@ -1,0 +1,32 @@
+{
+  "name": "healine-agent-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "durable_objects": {
+    "bindings": [{ "name": "HEALINE_COACH", "class_name": "HealineCoach" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HealineCoach"] }],
+  "services": [
+    { "binding": "HEALINE_AUTH", "service": "healine-auth-staging" },
+  ],
+  "d1_databases": [
+    {
+      "binding": "HEALINE_DB",
+      "database_name": "healine-agent-staging",
+      "database_id": "50ccf676-2048-4493-b1bb-5187b307f45f",
+    },
+  ],
+  "r2_buckets": [
+    { "binding": "HEALINE_MEDIA", "bucket_name": "healine-agent-staging" },
+  ],
+  "vars": {
+    "HEALINE_MODEL": "gpt-6.2-sol",
+    "HEALINE_MODEL_BASE_URL": "https://llm.iyen.dev/v1",
+    "HEALINE_STAGING_WEB_ORIGIN": "https://healine-staging-web-pages.pages.dev",
+    "PTBOOK_MCP_URL": "https://ptbook-staging.changeroa.workers.dev/mcp/",
+  },
+}

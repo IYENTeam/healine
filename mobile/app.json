@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "healine",
+    "slug": "healine",
+    "scheme": "healine-coach",
+    "ios": {
+      "bundleIdentifier": "com.iyenteam.healine"
+    },
+    "android": {
+      "package": "com.iyenteam.healine"
+    },
+    "platforms": ["ios", "android", "web"]
+  }
+}

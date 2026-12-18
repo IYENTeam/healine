@@ -42,6 +42,8 @@ jobs:
             settings
             users
           requireScope: false
+          headerPattern: '^(?:IYEN-\d+ )?(\w*)(?:\(([^)]*)\))?!?: (.*)$'
+          headerPatternCorrespondence: type, scope, subject
           subjectPattern: ^.+$
           subjectPatternError: |
             The subject "{subject}" doesn't match the required pattern. Please ensure the PR title has a proper description after the type (and optional scope).
