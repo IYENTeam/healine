@@ -266,8 +266,10 @@ function summarizeOvernightHeartRate_(rows) {
     heartRateWindows: night.filter(function (r) { return r.heartRateSampleCount > 0; }).length };
 }
 
-function missingRecoveryGuidance_(overnight, rows) {
-  var base = '오늘 날짜의 회복 기록이 아직 없습니다. 어제 값을 오늘 상태로 사용하지 않습니다.';
+function missingRecoveryGuidance_(overnight, rows, dayClosed) {
+  var base = dayClosed
+    ? '이 날짜의 회복 기록은 하루가 끝날 때까지 수신되지 않았습니다. 전날 값을 이 날 상태로 사용하지 않습니다.'
+    : '오늘 날짜의 회복 기록이 아직 없습니다. 어제 값을 오늘 상태로 사용하지 않습니다.';
   var silentDay = rows.length > (overnight ? overnight.windows : 0) &&
     rows.every(function (r) { return !(r.heartRateSampleCount > 0); });
   if (silentDay) {
@@ -282,6 +284,8 @@ function missingRecoveryGuidance_(overnight, rows) {
 function buildDailySummary_(date, windows, data) {
   var rows = windows.filter(function (r) { return dateKeyPure_(r.startMs) === date; });
   var overnight = summarizeOvernightHeartRate_(rows);
+  // A finished day without Nightly Recharge is "unreceived", not "not yet".
+  var dayClosed = (data.nowMs === undefined ? Date.now() : data.nowMs) >= localDayStartMs_(date) + 86400000;
   var steps = rows.filter(function (r) { return r.steps !== null; });
   var nights = (data.nightlyRecharges || []).filter(function (n) { return n.sleepResultDate === date; });
   nights.sort(function (a, b) { return String(b.modified || '').localeCompare(String(a.modified || '')); });
@@ -303,7 +307,7 @@ function buildDailySummary_(date, windows, data) {
     comparisonEligibleWindows: rows.filter(function (r) { return r.comparisonEligible; }).length,
     comparedWindows: rows.filter(function (r) { return r.baseline; }).length,
     hours: buildHourlyObservations_(rows),
-    recoveryLabel: labels[indicator] || '아직 없음', recoveryIndicator: labels[indicator] ? indicator : null,
+    recoveryLabel: labels[indicator] || (dayClosed ? '미수신' : '아직 없음'), recoveryIndicator: labels[indicator] ? indicator : null,
     steps: steps.length ? steps.reduce(function (n, r) { return n + r.steps; }, 0) : null,
     observedWindows: rows.filter(function (r) { return r.heartRateSampleCount > 0; }).length,
     totalWindows: rows.length,
@@ -331,7 +335,7 @@ function buildDailySummary_(date, windows, data) {
       ? '일정 사이 쉬는 시간을 먼저 확보하고, 운동 강도는 오늘 느끼는 피로와 함께 결정하세요.'
       : indicator !== null
         ? '회복 기록과 현재 몸 상태가 일치하는지 확인하고 오늘 일정을 조절하세요.'
-        : missingRecoveryGuidance_(overnight, rows)
+        : missingRecoveryGuidance_(overnight, rows, dayClosed)
   };
 }
 

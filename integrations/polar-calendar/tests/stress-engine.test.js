@@ -211,6 +211,17 @@ test('missing recovery names an overnight with no heart rate, but not a partly r
   assert.match(c.buildDailySummary_('2026-09-17', day, {}).guidance, /00–06시 15분 구간 24개/);
 });
 
+test('missing recovery reads as unreceived once the day has ended', () => {
+  const end = Date.parse('2026-09-18T00:00:00+09:00');
+  const open = c.buildDailySummary_('2026-09-17', [], {nowMs: end - 1});
+  assert.equal(open.recoveryLabel, '아직 없음');
+  assert.match(open.guidance, /^오늘 날짜의 회복 기록이 아직 없습니다/);
+  const closed = c.buildDailySummary_('2026-09-17', [], {nowMs: end});
+  assert.equal(closed.recoveryLabel, '미수신');
+  assert.match(closed.guidance, /하루가 끝날 때까지 수신되지 않았습니다/);
+  assert.equal(c.buildDailySummary_('2026-09-17', [], {nowMs: end, nightlyRecharges: [{sleepResultDate: '2026-09-17', recoveryIndicator: 4}]}).recoveryLabel, '보통');
+});
+
 test('unknown skin contact is split by whether heart rate still arrived', () => {
   const rows = [
     { heartRateSampleCount: 12, wear: { contactMinutes: 0, noContactMinutes: 0, unknownMinutes: 15 } },
