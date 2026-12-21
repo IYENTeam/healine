@@ -314,6 +314,7 @@ function buildDailySummary_(date, windows, data) {
     heartRateSampleCount: rows.reduce(function (n, r) { return n + r.heartRateSampleCount; }, 0),
     stepMinutes: rows.reduce(function (n, r) { return n + r.stepMinutes; }, 0),
     activityMinutes: rows.reduce(function (n, r) { return n + r.metMinutes; }, 0),
+    firstHeartRateAt: rows.reduce(function (n, r) { return r.firstHeartRateAt && (!n || r.firstHeartRateAt < n) ? r.firstHeartRateAt : n; }, null),
     lastHeartRateAt: rows.reduce(function (n, r) { return Math.max(n, r.lastHeartRateAt || 0); }, 0) || null,
     activeMinutes: rows.reduce(function (n, r) { return n + r.activeMinutes; }, 0),
     sleepAccess: data.sleepAccess,

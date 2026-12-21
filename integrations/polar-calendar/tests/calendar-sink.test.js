@@ -85,6 +85,16 @@ test('days without heart rate name the last heart rate received before the gap, 
   assert.equal(properties.getProperty('HEALINE_LAST_HEART_RATE_AT'),String(at));
 });
 
+test('daily summary names when the first heart rate of the day arrived', () => {
+  const {c,calendar}=setup();c.getOrCreateHealineCalendar_=()=>calendar;
+  const early=Date.parse('2026-09-17T18:02:00+09:00'),late=Date.parse('2026-09-17T23:57:00+09:00');
+  const r=c.writeHealineRange_({start:new Date('2026-09-17T00:00:00+09:00'),end:new Date('2026-09-19T00:00:00+09:00')},
+    {heartRateSamples:[{timestampMs:late,heartRate:90},{timestampMs:early,heartRate:72}]},null);
+  assert.equal(r.summaries[0].firstHeartRateAt,early);
+  assert.match(c.dailyDescription_(r.summaries[0]),/첫 심박 시각: 2026-09-17 18:02:00\n마지막 심박 시각: 2026-09-17 23:57:00/);
+  assert.match(c.dailyDescription_(r.summaries[1]),/첫 심박 시각: 미수신/);
+});
+
 test('daily summary lists workout duration in whole minutes and seconds, never fractional minutes', () => {
   const {c,calendar,saved}=setup();c.getOrCreateHealineCalendar_=()=>calendar;
   const w={...workoutFixture(),durationSeconds:2537};
