@@ -233,7 +233,7 @@ function upsertHealineDay_(calendar, events, summary) {
   // Half a day or more where wear could not be determined (no heart rate, no contact flag) is also a data gap.
   // Heart rate received during those hours means the watch was likely on, only the contact flag was missing.
   else if (summary.wear && summary.wear.unknownMinutes >= 720) title += ' · ⌚ 착용 불명 ' + minutesText_(summary.wear.unknownMinutes * 60) +
-    (summary.wear.unknownWithHeartRateMinutes > 0 ? '(심박 수신 ' + minutesText_(summary.wear.unknownWithHeartRateMinutes * 60) + ')' : '');
+    unknownHeartRateNote_(summary.wear, '(', ')');
   var cutoffMs = observationCutoffMs_(summary);
   if (cutoffMs !== null) title += ' · ⌛ ' + seoulHourPure_(cutoffMs) + '시 이후 미수신';
   return upsertManagedEvent_(calendar, events, {
@@ -589,11 +589,19 @@ function testText_(test) {
   return time + test.type + ' 결과 수신';
 }
 
+// When heart rate arrived for every undetermined minute, repeating the same duration twice hides that fact; say "all" instead.
+function unknownHeartRateNote_(wear, open, close) {
+  var withHr = wear.unknownWithHeartRateMinutes;
+  if (!(withHr > 0)) return '';
+  if (withHr >= wear.unknownMinutes) return open.replace('그중 ', '') + '전부 심박 수신' + close;
+  return open + '심박 수신 ' + minutesText_(withHr * 60) + close;
+}
+
 function measurementLines_(summary) {
   var lines = [], w = summary.wear, temp = summary.temperature, ppi = summary.ppi;
   if (w) lines.push('착용(피부 접촉) 확인 ' + minutesText_(w.contactMinutes * 60) + ' · 미착용 ' + minutesText_(w.noContactMinutes * 60) +
     ' · 확인 불가 ' + minutesText_(w.unknownMinutes * 60) +
-    (w.unknownWithHeartRateMinutes ? ' (그중 심박 수신 ' + minutesText_(w.unknownWithHeartRateMinutes * 60) + ')' : '') +
+    unknownHeartRateNote_(w, ' (그중 ', ')') +
     ' (심박 미수신과 미착용을 구분)');
   if (temp && temp.status === 'measured') lines.push('수면 중 피부 온도 중앙값 ' + temp.medianCelsius + '°C' +
     (temp.deviationCelsius !== null ? ' · 이전 ' + temp.referenceNights + '밤 대비 ' + signed_(temp.deviationCelsius) + '°C'

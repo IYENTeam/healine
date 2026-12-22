@@ -237,6 +237,8 @@ test('unknown skin contact is split by whether heart rate still arrived', () => 
   assert.ok(line.includes('확인 불가 35분 (그중 심박 수신 20분)'), line);
   const none = c.measurementLines_({ wear: { contactMinutes: 15, noContactMinutes: 0, unknownMinutes: 0, unknownWithHeartRateMinutes: 0 } }).find(l => l.startsWith('착용('));
   assert.ok(!none.includes('그중 심박 수신'), none);
+  const all = c.measurementLines_({ wear: { contactMinutes: 550, noContactMinutes: 40, unknownMinutes: 850, unknownWithHeartRateMinutes: 850 } }).find(l => l.startsWith('착용('));
+  assert.ok(all.includes('확인 불가 14시간 10분 (전부 심박 수신)'), all);
 });
 
 test('contact with no steps and stray heart rate counts as no wear', () => {
