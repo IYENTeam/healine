@@ -312,6 +312,8 @@ test('daily title names half a day where wear could not be determined', () => {
   assert.ok(unknown.endsWith(' · ⌚ 착용 불명 14시간 13분'), unknown);
   const withHr = title({ contactMinutes: 89, noContactMinutes: 16, unknownMinutes: 945, unknownWithHeartRateMinutes: 855 });
   assert.ok(withHr.endsWith(' · ⌚ 착용 불명 15시간 45분(심박 수신 14시간 15분)'), withHr);
+  const allHr = title({ contactMinutes: 550, noContactMinutes: 40, unknownMinutes: 850, unknownWithHeartRateMinutes: 850 });
+  assert.ok(allHr.endsWith(' · ⌚ 착용 불명 14시간 10분(전부 심박 수신)'), allHr);
   assert.ok(!title({ contactMinutes: 70, noContactMinutes: 517, unknownMinutes: 853, unknownWithHeartRateMinutes: 0 }).includes('심박 수신'));
   assert.ok(!title({ contactMinutes: 70, noContactMinutes: 651, unknownMinutes: 719 }).includes('착용 불명'));
   assert.ok(!title({ contactMinutes: 125, noContactMinutes: 1274, unknownMinutes: 41 }).includes('착용 불명'));
