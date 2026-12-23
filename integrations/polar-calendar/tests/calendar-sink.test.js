@@ -139,6 +139,17 @@ test('a finished day whose data stops hours before midnight says when observatio
   day.hours.push(hour('22'));
   assert.equal(c.observationCutoffMs_(day,Date.parse('2026-11-25T07:30:00+09:00')),null);
 });
+test('passed hours without observations are listed even when the gap is too short for a cutoff', () => {
+  const {c}=setup();
+  const day=c.buildDailySummary_('2026-11-24',[],{sleepAccess:'granted'});
+  const hour=h=>({startMs:Date.parse(`2026-11-24T${String(h).padStart(2,'0')}:00:00+09:00`),endMs:Date.parse(`2026-11-24T${String(h).padStart(2,'0')}:00:00+09:00`)+3600000,
+    heartRateSampleCount:10,steps:50,activityMinutes:60,activeMinutes:5,medianHeartRate:79,minHeartRate:60,maxHeartRate:84});
+  day.hours=Array.from({length:23},(_,h)=>hour(h)).filter((_,h)=>h!==16);
+  assert.deepEqual(Array.from(c.unobservedHours_(day,Date.parse('2026-11-25T07:30:00+09:00'))),[16,23]);
+  assert.deepEqual(Array.from(c.unobservedHours_(day,Date.parse('2026-11-24T17:30:00+09:00'))),[16]);
+  day.hours=[hour(7),hour(17)];
+  assert.deepEqual(Array.from(c.unobservedHours_(day,Date.parse('2026-11-25T07:30:00+09:00'))),[0,1,2,3,4,5,6,8,9,10,11,12,13,14,15,16]);
+});
 test('a finished day with no hourly observations is titled as a whole-day collection gap', () => {
   const {c,calendar,saved}=setup();
   const day=c.buildDailySummary_('2026-11-25',[],{sleepAccess:'granted'});

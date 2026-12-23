@@ -477,6 +477,9 @@ function dailyDescription_(summary) {
     });
     var cutoffMs = observationCutoffMs_(summary);
     if (cutoffMs !== null) lines.push(clockTime_(cutoffMs) + ' 이후 · 관측 미수신 (시계 동기화 끊김 또는 미수집, 0보·휴식이 아님)');
+    var gaps = unobservedHours_(summary);
+    if (gaps.length) lines.push('관측 없는 시간: ' + gaps.map(function (h) { return h + '시'; }).join(', ') +
+      ' (시간대별 기록 없음, 0보·휴식이 아님)');
   }
   if (n && (n.sleepTip || n.vitalityTip || n.exerciseTip)) {
     lines.push('', 'Polar의 제안 (원문)');
@@ -628,6 +631,20 @@ function observationCutoffMs_(summary, nowMs) {
     return Math.max(max, hour.endMs);
   }, 0);
   return lastEndMs && dayEndMs - lastEndMs >= 3 * 3600000 ? lastEndMs : null;
+}
+
+// Seoul hours that already passed without any observation, excluding hours already covered by the cutoff line.
+function unobservedHours_(summary, nowMs) {
+  var startMs = localDayStartMs_(summary.date), now = nowMs === undefined ? Date.now() : nowMs;
+  var cutoffMs = observationCutoffMs_(summary, now);
+  var observed = (summary.hours || []).filter(hasHourlyObservations_).map(function (hour) { return hour.startMs; });
+  var gaps = [];
+  for (var h = 0; h < 24; h++) {
+    var hourStartMs = startMs + h * 3600000;
+    if (hourStartMs + 3600000 > now || (cutoffMs !== null && hourStartMs >= cutoffMs)) break;
+    if (observed.indexOf(hourStartMs) < 0) gaps.push(h);
+  }
+  return gaps;
 }
 
 function hasHourlyObservations_(hour) {
