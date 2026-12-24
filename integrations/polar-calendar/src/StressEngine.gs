@@ -278,6 +278,10 @@ function missingRecoveryGuidance_(overnight, rows, dayClosed) {
   if (overnight && overnight.heartRateWindows === 0) {
     return base + ' 00–06시 15분 구간 ' + overnight.windows + '개에 심박이 한 번도 들어오지 않았습니다. 밤사이 착용·동기화 여부를 확인하세요.';
   }
+  // A stray sample or two (e.g. right at midnight) is not a recorded night either.
+  if (overnight && overnight.heartRateWindows * 4 <= overnight.windows) {
+    return base + ' 00–06시 15분 구간 ' + overnight.windows + '개 중 심박이 들어온 구간은 ' + overnight.heartRateWindows + '개뿐입니다. 밤사이 착용·동기화 여부를 확인하세요.';
+  }
   return base;
 }
 
