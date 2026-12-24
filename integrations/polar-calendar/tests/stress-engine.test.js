@@ -192,7 +192,7 @@ test('overnight personal reference excludes same-day and future nights and does 
   assert.equal(c.compareNightlyHistory_('2026-09-17',current,history.slice(0,2)),null);
 });
 
-test('missing recovery names an overnight with no heart rate, but not a partly received night', () => {
+test('missing recovery names an overnight with no or sparse heart rate, but not a mostly received night', () => {
   const night = Date.parse('2026-09-17T00:00:00+09:00');
   const rows = Array.from({length: 24}, (_, i) => ({startMs: night + i * 900000, heartRateSampleCount: 0}));
   const empty = c.buildDailySummary_('2026-09-17', rows, {});
@@ -201,7 +201,11 @@ test('missing recovery names an overnight with no heart rate, but not a partly r
   rows[3].heartRateSampleCount = 5;
   const partial = c.buildDailySummary_('2026-09-17', rows, {});
   assert.equal(partial.overnightHeartRate.heartRateWindows, 1);
-  assert.doesNotMatch(partial.guidance, /00–06시/);
+  assert.match(partial.guidance, /00–06시 15분 구간 24개 중 심박이 들어온 구간은 1개뿐/);
+  for (let i = 4; i < 9; i++) rows[i].heartRateSampleCount = 5;
+  assert.match(c.buildDailySummary_('2026-09-17', rows, {}).guidance, /구간은 6개뿐/);
+  rows[9].heartRateSampleCount = 5;
+  assert.doesNotMatch(c.buildDailySummary_('2026-09-17', rows, {}).guidance, /00–06시/);
   assert.equal(c.buildDailySummary_('2026-09-17', [], {}).overnightHeartRate, null);
   const day = Array.from({length: 96}, (_, i) => ({startMs: night + i * 900000, heartRateSampleCount: 0}));
   const silent = c.buildDailySummary_('2026-09-17', day, {});
