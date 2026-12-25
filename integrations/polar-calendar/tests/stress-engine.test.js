@@ -196,7 +196,7 @@ test('missing recovery names an overnight with no or sparse heart rate, but not 
   const night = Date.parse('2026-09-17T00:00:00+09:00');
   const rows = Array.from({length: 24}, (_, i) => ({startMs: night + i * 900000, heartRateSampleCount: 0}));
   const empty = c.buildDailySummary_('2026-09-17', rows, {});
-  assert.deepEqual({...empty.overnightHeartRate}, {fromHour: 0, toHour: 6, windows: 24, heartRateWindows: 0});
+  assert.deepEqual({...empty.overnightHeartRate}, {fromHour: 0, toHour: 6, windows: 24, heartRateWindows: 0, steps: null});
   assert.match(empty.guidance, /00–06시 15분 구간 24개에 심박이 한 번도/);
   rows[3].heartRateSampleCount = 5;
   const partial = c.buildDailySummary_('2026-09-17', rows, {});
@@ -213,6 +213,20 @@ test('missing recovery names an overnight with no or sparse heart rate, but not 
   assert.doesNotMatch(silent.guidance, /00–06시/);
   day[50].heartRateSampleCount = 3;
   assert.match(c.buildDailySummary_('2026-09-17', day, {}).guidance, /00–06시 15분 구간 24개/);
+});
+
+test('missing recovery names overnight steps when heart rate arrived all night', () => {
+  const night = Date.parse('2026-12-25T00:00:00+09:00');
+  const rows = Array.from({length: 24}, (_, i) => ({startMs: night + i * 900000, heartRateSampleCount: 5, steps: i < 20 ? 60 : null}));
+  const awake = c.buildDailySummary_('2026-12-25', rows, {nowMs: night + 2 * 86400000});
+  assert.equal(awake.overnightHeartRate.steps, 1200);
+  assert.match(awake.guidance, /00–06시에 심박과 함께 걸음 1200보/);
+  rows.forEach((r) => { r.steps = 20; });
+  assert.doesNotMatch(c.buildDailySummary_('2026-12-25', rows, {}).guidance, /걸음/);
+  rows.forEach((r) => { r.steps = null; });
+  const unknown = c.buildDailySummary_('2026-12-25', rows, {});
+  assert.equal(unknown.overnightHeartRate.steps, null);
+  assert.doesNotMatch(unknown.guidance, /걸음/);
 });
 
 test('missing recovery reads as unreceived once the day has ended', () => {
