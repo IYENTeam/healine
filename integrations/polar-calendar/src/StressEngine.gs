@@ -262,9 +262,13 @@ function summarizePpi_(rows) {
 function summarizeOvernightHeartRate_(rows) {
   var night = rows.filter(function (r) { return seoulHourPure_(r.startMs) < 6; });
   if (!night.length) return null;
+  var stepped = night.filter(function (r) { return r.steps !== null && r.steps !== undefined; });
   return { fromHour: 0, toHour: 6, windows: night.length,
-    heartRateWindows: night.filter(function (r) { return r.heartRateSampleCount > 0; }).length };
+    heartRateWindows: night.filter(function (r) { return r.heartRateSampleCount > 0; }).length,
+    steps: stepped.length ? stepped.reduce(function (n, r) { return n + r.steps; }, 0) : null };
 }
+
+var OVERNIGHT_ACTIVE_STEPS = 500;
 
 function missingRecoveryGuidance_(overnight, rows, dayClosed) {
   var base = dayClosed
@@ -281,6 +285,10 @@ function missingRecoveryGuidance_(overnight, rows, dayClosed) {
   // A stray sample or two (e.g. right at midnight) is not a recorded night either.
   if (overnight && overnight.heartRateWindows * 4 <= overnight.windows) {
     return base + ' 00–06시 15분 구간 ' + overnight.windows + '개 중 심박이 들어온 구간은 ' + overnight.heartRateWindows + '개뿐입니다. 밤사이 착용·동기화 여부를 확인하세요.';
+  }
+  // Heart rate arrived all night, but so did steps: the watch saw movement instead of a sleep period.
+  if (overnight && overnight.steps !== null && overnight.steps >= OVERNIGHT_ACTIVE_STEPS) {
+    return base + ' 00–06시에 심박과 함께 걸음 ' + overnight.steps + '보가 기록됐습니다. 시계가 이 시간을 수면으로 잡지 못했을 수 있습니다.';
   }
   return base;
 }
