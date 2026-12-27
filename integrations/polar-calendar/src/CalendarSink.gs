@@ -213,7 +213,9 @@ function upsertHealineDay_(calendar, events, summary) {
   else if (summary.recoveryIndicator === null && night && night.heartRateWindows === 0) title += ' · ⌚ 밤 심박 미수신';
   if (summary.syncWarning) title = '⚠️ 수집 중단 · 회복 ' + summary.recoveryLabel + recoveryAnsNote_(summary);
   if (summary.sleep) {
-    title += ' · 수면 구간 ' + durationText_(summary.sleep.durationMinutes);
+    // Time asleep, as on the sleep event; the interval stands in when the stage totals are unknown.
+    title += summary.sleepTotals ? ' · 수면 ' + secondsDurationText_(summary.sleepTotals.asleepSeconds)
+      : ' · 수면 구간 ' + durationText_(summary.sleep.durationMinutes);
     // The Polar sleep score sits next to the duration so a short or broken night reads from the title alone.
     var sleepScore = validNumber_(summary.sleep.score);
     if (sleepScore !== null) title += ' (점수 ' + Math.round(sleepScore) + ')';
@@ -245,10 +247,12 @@ function upsertHealineDay_(calendar, events, summary) {
         calendarDataBlock_(dailyCalendarData_(summary)) + '\n[healine-day:' + summary.date + ']';
       var head = 'Healine · ' + summary.date + ' 하루 요약\n' + summary.guidance;
       // Keep the short training and measurement lines when they still fit with the notes.
-      // The sleep comparison goes first when space runs out, so it never costs the lines that already fit.
+      // The sleep comparison goes first when space runs out, then the stage line, so they never cost the other lines.
       var sleepLines = compactSleepLines_(summary), comparisonLine = sleepComparisonLine_(summary.sleepComparison);
+      var stagedLines = sleepLines.concat(sleepStageLine_(summary.sleepTotals) || []);
       var otherLines = trainingLines_(summary).concat(measurementLines_(summary));
-      var fitting = [sleepLines.concat(comparisonLine || [], otherLines), sleepLines.concat(otherLines)].map(function (lines) {
+      var fitting = [stagedLines.concat(comparisonLine || [], otherLines), stagedLines.concat(otherLines),
+        sleepLines.concat(otherLines)].map(function (lines) {
         return head + lines.join('\n') + tail;
       }).filter(function (text) { return text.length + (notesLength || 0) <= 8000; });
       return fitting.length ? fitting[0] : head + tail;
@@ -273,6 +277,14 @@ function compactSleepLines_(summary) {
   }).filter(function (part) { return part !== null; });
   if (parts.length) line += ' · ' + parts.join(' · ') + ' (/100 점수)';
   return ['', line];
+}
+
+// Null when the night has no stages or an unknown part, matching the sleep event.
+function sleepStageLine_(totals) {
+  if (!totals) return null;
+  return '  실제 수면 ' + secondsDurationText_(totals.asleepSeconds) + ' · 각성 ' + secondsDurationText_(totals.seconds.awake) +
+    ' (' + totals.wakeCount + '회) · 깊은 잠 ' + secondsDurationText_(totals.seconds.deep) +
+    ' · 렘 ' + secondsDurationText_(totals.seconds.rem) + ' · 얕은 잠 ' + secondsDurationText_(totals.seconds.light);
 }
 
 // Null until three earlier nights were received, because the medians do not exist before that.
@@ -419,6 +431,8 @@ function dailyDescription_(summary) {
   if (summary.sleep) {
     lines.push('수면 구간: ' + clockTime_(summary.sleep.startMs) + '–' + clockTime_(summary.sleep.endMs) +
       ' (' + durationText_(summary.sleep.durationMinutes) + ', 중간 각성 포함)');
+    var stageLine = sleepStageLine_(summary.sleepTotals);
+    if (stageLine) lines.push(stageLine);
     var sc = summary.sleepComparison, comparisonLine = sleepComparisonLine_(sc);
     if (comparisonLine) lines.push(comparisonLine);
     else if (sc) lines.push('  이전 밤 ' + sc.nights + '개 (3밤부터 시작·길이 비교)');
@@ -708,6 +722,7 @@ function hourlyCalendarData_(hour) {
 function dailyCalendarData_(summary) {
   var n = summary.nightly || {}, sleep = summary.sleep;
   var rri = positiveNumber_(n.meanNightlyRecoveryRri), baselineRri = positiveNumber_(n.meanBaselineRri);
+  var totals = summary.sleepTotals, minutes = function (seconds) { return Math.floor(seconds / 60); };
   return {
     schema: 'healine.calendar.v1', modelVersion: HEALINE.modelVersion, kind: 'day', date: summary.date, timezone: HEALINE.timezone,
     provider: 'polar-accesslink-v4', storage: summary.source || 'apps-script',
@@ -720,7 +735,11 @@ function dailyCalendarData_(summary) {
       baselineHeartRateFromMeanRriBpm: baselineRri ? round_(60000 / baselineRri, 1) : null,
       rmssdMs: positiveNumber_(n.meanNightlyRecoveryRmssd), baselineRmssdMs: positiveNumber_(n.meanBaselineRmssd) },
     sleep: sleep ? { start: isoTimestamp_(sleep.startMs), end: isoTimestamp_(sleep.endMs),
-      intervalMinutesIncludingAwake: sleep.durationMinutes, polarScore: sleep.score,
+      intervalMinutesIncludingAwake: sleep.durationMinutes,
+      stageTotals: totals ? { asleepMinutes: minutes(totals.asleepSeconds), awakeMinutes: minutes(totals.seconds.awake),
+        awakeCount: totals.wakeCount, deepMinutes: minutes(totals.seconds.deep), remMinutes: minutes(totals.seconds.rem),
+        lightMinutes: minutes(totals.seconds.light) } : null,
+      polarScore: sleep.score,
       polarComponentScoresOutOf100: sleep.scores || null, comparison: summary.sleepComparison || null } : null,
     syncWarning: summary.syncWarning || null,
     overnightPersonalComparison: summary.nightComparison || null,
@@ -832,10 +851,9 @@ function sleepStageTotals_(stages) {
 
 function sleepDescription_(sleep, stages, issue, heartRate, nightly, compact) {
   var totals = sleepStageTotals_(stages), n = nightly || {};
-  var duration = function (seconds) { return durationText_(Math.floor(seconds / 60)); };
   var stageLine = function (label, key) {
     if (!totals) return label + ': 미수신';
-    return label + ': ' + duration(totals.seconds[key]) + ' (' + (totals.asleepSeconds
+    return label + ': ' + secondsDurationText_(totals.seconds[key]) + ' (' + (totals.asleepSeconds
       ? round_(totals.seconds[key] / totals.asleepSeconds * 100, 1) + '%' : '미수신') + ')';
   };
   var score = function (value) {
@@ -845,8 +863,8 @@ function sleepDescription_(sleep, stages, issue, heartRate, nightly, compact) {
   var lines = ['Polar 수면 기록 · ' + sleep.date,
     '수면 구간: ' + clockTime_(sleep.startMs) + '–' + clockTime_(sleep.endMs) +
       ' (' + durationText_(sleep.durationMinutes) + ', 중간 각성 포함)',
-    '실제 수면 시간: ' + (totals ? duration(totals.asleepSeconds) : '미수신'),
-    '각성: ' + (totals ? duration(totals.seconds.awake) + ' · ' + totals.wakeCount + '회' : '미수신'),
+    '실제 수면 시간: ' + (totals ? secondsDurationText_(totals.asleepSeconds) : '미수신'),
+    '각성: ' + (totals ? secondsDurationText_(totals.seconds.awake) + ' · ' + totals.wakeCount + '회' : '미수신'),
     stageLine('깊은 잠', 'deep'), stageLine('렘', 'rem'), stageLine('얕은 잠', 'light'),
     '수면 점수: ' + score(sleep.score)];
   SLEEP_SCORE_LABELS_.forEach(function (entry) {
@@ -906,13 +924,13 @@ function sleepMemo_(description, date) {
   }).filter(function (line) { return line !== null; }).join('\n').trim();
 }
 
-// context: { nightly, heartRateSamples, coveredFromMs }
+// context: { nightly, heartRateSamples, coveredFromMs, stageSource }
 function upsertHealineSleep_(calendar, events, sleep, context) {
   context = context || {};
   // A night's sleep can begin before the queried day. Look it up across the exact sleep span too.
   var sleepEvents = events.concat(calendar.getEvents(new Date(sleep.startMs), new Date(sleep.endMs)));
   var existing = findHealineEvent_(sleepEvents, 'healineSleep', sleep.date);
-  var source = sleepStagesFor_(sleep);
+  var source = context.stageSource || sleepStagesFor_(sleep);
   var heartRate = sleepHeartRate_(sleep, context.heartRateSamples, context.coveredFromMs);
   // Never replace a night that already shows stages with one that lost them.
   if (existing && /^😴 수면 \d/.test(existing.getTitle()) && (!source.stages || heartRate.failed)) {
@@ -926,8 +944,8 @@ function upsertHealineSleep_(calendar, events, sleep, context) {
   };
   var event = upsertManagedEvent_(calendar, sleepEvents, {
     tag: 'healineSleep', key: sleep.date, startMs: sleep.startMs, endMs: sleep.endMs,
-    title: totals ? '😴 수면 ' + durationText_(Math.floor(totals.asleepSeconds / 60)) +
-      ' · 깊은 잠 ' + durationText_(Math.floor(totals.seconds.deep / 60))
+    title: totals ? '😴 수면 ' + secondsDurationText_(totals.asleepSeconds) +
+      ' · 깊은 잠 ' + secondsDurationText_(totals.seconds.deep)
       : '😴 수면 구간 · ' + durationText_(sleep.durationMinutes),
     description: render(false), compactDescription: function () { return render(true); },
     color: CalendarApp.EventColor.MAUVE
@@ -945,4 +963,5 @@ function measurementRange_(first, last) {
 }
 function signed_(value) { return value > 0 ? '+' + value : String(value); }
 function clockTime_(time) { return Utilities.formatDate(new Date(time), HEALINE.timezone, 'HH:mm'); }
+function secondsDurationText_(seconds) { return durationText_(Math.floor(seconds / 60)); }
 function durationText_(minutes) { return Math.floor(minutes / 60) + '시간 ' + minutes % 60 + '분'; }
