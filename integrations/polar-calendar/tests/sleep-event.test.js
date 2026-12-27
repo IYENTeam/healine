@@ -226,3 +226,55 @@ test('heart rate from before the queried range is added once', () => {
     { timestampMs: at('02:00:00'), heartRate: 70 }], at('00:00:00'));
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { min: 40, median: 60, max: 70 });
 });
+
+test('the day summary shows the same time asleep as the sleep event from one Polar lookup', () => {
+  const { c, calendar, saved, properties } = setup();
+  properties.setProperties({ HEALINE_PLATFORM_URL: 'https://h.example', HEALINE_PLATFORM_COLLECTOR_KEY: 'k' });
+  c.CalendarApp.EventColor = { MAUVE: '3', GRAY: '8', ORANGE: '6', GREEN: '2', BLUE: '9' };
+  calendar.createAllDayEvent = (title, start, options) =>
+    calendar.createEvent(title, start, new Date(start.getTime() + 86400000), options);
+  c.getOrCreateHealineCalendar_ = () => calendar;
+  c.syncHealineCheckins_ = () => {};
+  c.readPlatformObservations_ = () => ({ heartRateSamples: [] });
+  let calls = 0, changes = CHANGES;
+  c.polarGet_ = () => { calls++; return { nightSleeps: [{ sleepDate: '2026-12-27', sleepResult: { hypnogram: {
+    sleepStart: new Date(START).toISOString(), sleepEnd: new Date(END).toISOString(), sleepStateChanges: changes } } }] }; };
+  const write = () => c.writeHealineRange_({ start: new Date(at('00:00:00')), end: new Date(at('00:00:00') + 86400000) },
+    { sleeps: [{ ...night(c), stages: undefined }] }, null);
+  const day = () => saved.find(e => e.getTag('healineDay') === '2026-12-27');
+  const stageTotals = () => JSON.parse(day().description.match(/\[HEALINE_DATA_V1\]\n([^\n]+)/)[1]).sleep.stageTotals;
+
+  write();
+  assert.equal(calls, 1);
+  assert.equal(saved.find(e => e.getTag('healineSleep')).title, '😴 수면 6시간 58분 · 깊은 잠 1시간 12분');
+  assert.ok(day().title.includes(' · 수면 6시간 58분 (점수 80)'));
+  assert.ok(day().description.includes(
+    '실제 수면 6시간 58분 · 각성 0시간 36분 (3회) · 깊은 잠 1시간 12분 · 렘 1시간 30분 · 얕은 잠 4시간 16분'));
+  assert.deepEqual(stageTotals(), { asleepMinutes: 418, awakeMinutes: 36, awakeCount: 3, deepMinutes: 72, remMinutes: 90, lightMinutes: 256 });
+
+  changes = [change(0, 'NON_REM2'), change(600, 'UNKNOWN')];
+  write();
+  assert.ok(day().title.includes(' · 수면 구간 7시간 34분 (점수 80)'));
+  assert.ok(!day().description.includes('실제 수면'));
+  assert.equal(stageTotals(), null);
+});
+
+test('a compacted day summary drops the comparison first, then the stage line, before the other lines', () => {
+  const { c, calendar } = setup();
+  c.CalendarApp.EventColor = { GRAY: '8' };
+  const sleep = night(c), previous = [1, 2, 3].map(days => ({ ...sleep, date: '2026-12-' + (27 - days),
+    startMs: sleep.startMs - days * 86400000, endMs: sleep.endMs - days * 86400000 }));
+  const summary = c.buildDailySummary_('2026-12-27', [], { sleeps: [sleep], sleepHistory: previous });
+  summary.sleepTotals = c.sleepStageTotals_(sleep.stages);
+  let spec;
+  c.upsertManagedEvent_ = (_calendar, _events, value) => { spec = value; };
+  c.upsertHealineDay_(calendar, [], summary);
+  const shown = notes => {
+    const text = spec.compactDescription(notes);
+    return { room: 8000 - text.length, lines: ['수면 구간 23:00', '실제 수면', '밤 중앙값'].map(part => text.includes(part)) };
+  };
+  const full = shown(0), staged = shown(full.room + 1), interval = shown(staged.room + 1);
+  assert.deepEqual(full.lines, [true, true, true]);
+  assert.deepEqual(staged.lines, [true, true, false]);
+  assert.deepEqual(interval.lines, [true, false, false]);
+});

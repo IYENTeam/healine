@@ -215,6 +215,9 @@ function writeHealineRange_(range, data, baseline) {
     // A day with no heart rate shows when the watch last delivered one, so a sync gap has a visible start.
     if (summary.lastHeartRateAt) latestHeartRateAt = Math.max(latestHeartRateAt, summary.lastHeartRateAt);
     else if (latestHeartRateAt && latestHeartRateAt < localDayStartMs_(date)) summary.previousHeartRateAt = latestHeartRateAt;
+    // Looked up once per night: the day summary and the sleep event show the same totals.
+    var stageSource = summary.sleep ? sleepStagesFor_(summary.sleep) : null;
+    summary.sleepTotals = stageSource ? sleepStageTotals_(stageSource.stages) : null;
     if (summary.nightly || summary.sleep || summary.workouts.length || summary.activityMinutes || summary.observedWindows ||
         summary.diagnostics.length || summary.syncWarning || findHealineEvent_(events, 'healineDay', date)) {
       upsertHealineDay_(calendar, events, summary);
@@ -223,7 +226,7 @@ function writeHealineRange_(range, data, baseline) {
       // One night's card must not stop the rest of the calendar update.
       try {
         upsertHealineSleep_(calendar, events, summary.sleep, { nightly: summary.nightly,
-          heartRateSamples: data.heartRateSamples, coveredFromMs: range.start.getTime() });
+          heartRateSamples: data.heartRateSamples, coveredFromMs: range.start.getTime(), stageSource: stageSource });
       } catch (error) {
         if (isCalendarRateLimit_(error.message)) throw error;
         console.warn('수면 일정 갱신 보류: ' + date + ' ' + error.message);
