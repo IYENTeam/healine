@@ -10,6 +10,7 @@ function evaluateHealineWindow_(input) {
   var metMinutes = coveredMinutes_(mets, start, end);
   var recentMetMinutes = coveredMinutes_(previous, historyStart, start);
   var recentActive = previous.some(function (s) { return s.met >= 2; });
+  var workouts = (input.workouts || []).filter(function (w) { return w.startMs < end && w.endMs > start; });
   var result = {
     startMs: start, endMs: end,
     medianHeartRate: hr.length ? round_(median_(hr.map(function (s) { return s.heartRate; })), 1) : null,
@@ -26,7 +27,7 @@ function evaluateHealineWindow_(input) {
     steps: steps.length ? Math.round(steps.reduce(function (sum, s) { return sum + s.steps; }, 0)) : null,
     minuteObservations: buildMinuteObservations_(hr, mets, steps),
     // Polar often streams no 24/7 HR during a workout, so overlap comes from the session, not the HR status.
-    workoutMinutes: workoutOverlapMinutes_(input.workouts || [], start, end),
+    workoutMinutes: workoutOverlapMinutes_(workouts, start, end), workouts: workouts,
     status: 'OBSERVED', baseline: null, heartRateDelta: null,
     isQuiet: false, comparisonEligible: false, comparisonReason: null,
     recentActivity: recentActive, recentActivityMetMinutes: recentMetMinutes,
@@ -37,11 +38,10 @@ function evaluateHealineWindow_(input) {
   var fullActivity = metMinutes >= HEALINE.minimumMetMinutes;
   var active = (result.averageMet !== null && result.averageMet >= 2) || result.steps >= 100;
   var sleeping = (input.sleeps || []).some(function (s) { return s.startMs < end && s.endMs > start; });
-  var exercising = (input.workouts || []).some(function (w) { return w.startMs < end && w.endMs > start; });
   var afterExercise = (input.workouts || []).some(function (w) { return w.endMs <= start && w.endMs > historyStart; });
   if (!hr.length) result.status = 'NO_DATA';
   else if (sleeping) result.status = 'SLEEP_RECORDED';
-  else if (exercising) result.status = 'WORKOUT_RECORDED';
+  else if (workouts.length) result.status = 'WORKOUT_RECORDED';
   else if (afterExercise) result.status = 'AFTER_WORKOUT';
   else if (active) result.status = 'ACTIVE';
   else if (!fullHr || !fullActivity || result.stepMinutes < HEALINE.minimumMetMinutes) result.status = 'PARTIAL';
@@ -191,9 +191,20 @@ function buildHourlyObservations_(windows) {
       lowMovementMinutes: rows.filter(function (r) { return r.isQuiet; }).length * 15,
       sleepMinutes: rows.filter(function (r) { return r.status === 'SLEEP_RECORDED'; }).length * 15,
       workoutMinutes: rows.reduce(function (n, r) { return n + (r.workoutMinutes || 0); }, 0),
+      sessionHeartRateWorkouts: sessionHeartRateWorkouts_(rows),
       wear: sumWear_(rows)
     };
   });
+}
+
+// Workouts whose Polar session has the heart rate that the 24/7 stream left out of these quarters.
+function sessionHeartRateWorkouts_(rows) {
+  return rows.reduce(function (found, row) {
+    if (row.heartRateSampleCount > 0) return found;
+    return found.concat((row.workouts || []).filter(function (w) {
+      return positiveNumber_(w.heartRateAvgBpm) !== null && found.indexOf(w) < 0;
+    }));
+  }, []);
 }
 
 function workoutOverlapMinutes_(workouts, start, end) {
