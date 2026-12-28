@@ -114,6 +114,24 @@ test('workout minutes follow the Polar session even when heart rate is unreceive
   assert.equal(hour.workoutMinutes, 31);
   assert.match(c.hourlyTitle_(hour), /^🏋️ 운동 중 기록/);
 });
+test('hours without 24/7 heart rate show the labeled Polar session heart rate instead', () => {
+  // 12/28: strength workout 16:37-18:02 averaged 114 bpm, but the 17:00 hour had no 24/7 HR at all.
+  const workout = {id: 'strength', startMs: start - 23 * 60000, endMs: start + 62 * 60000, heartRateAvgBpm: 114, heartRateMaxBpm: 155};
+  const build = (workouts, samples = []) => c.buildHourlyObservations_([0, 1, 2, 3].map(i => c.evaluateHealineWindow_(input({
+    windowStartMs: start + i * 900000, windowEndMs: start + (i + 1) * 900000, heartRateSamples: samples, workouts,
+    stepSamples: [{timestampMs: start + i * 900000, steps: 111}]}))))[0];
+  const hour = build([workout]);
+  assert.equal(c.hourlyTitle_(hour), '🏋️ 운동 중 기록 · 운동 평균 114 bpm · 444보');
+  assert.equal(hour.medianHeartRate, null);
+  for (const text of [c.hourlyDescription_(hour), c.compactHourlyDescription_(hour)]) {
+    assert.equal(text.split('심박: 평균 114 · 최대 155 bpm (운동 전체 값').length, 2);
+  }
+  assert.equal(JSON.stringify(c.hourlyCalendarData_(hour).workoutSessionHeartRate), '[{"workoutId":"strength","avgBpm":114,"maxBpm":155}]');
+  const covered = build([workout], [0, 1, 2, 3].map(i => ({timestampMs: start + i * 900000 + 60000, heartRate: 120})));
+  assert.equal(c.hourlyTitle_(covered), '🏋️ 운동 중 기록 · 120 bpm · 444보');
+  assert.equal(c.hourlyCalendarData_(covered).workoutSessionHeartRate, undefined);
+  assert.equal(c.hourlyTitle_(build([{...workout, heartRateAvgBpm: null}])), '🏋️ 운동 중 기록 · 444보');
+});
 test('baseline stores activity features in per-day properties and reloads losslessly', () => {
   const data = {heartRateSamples: [], metSamples: [], stepSamples: []};
   for (let d = 10; d <= 16; d++) {

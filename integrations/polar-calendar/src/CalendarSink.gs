@@ -77,15 +77,25 @@ function upsertHealineHour_(calendar, events, hour) {
 function compactHourlyDescription_(hour) {
   var lines = ['Healine · 시간대별 관측 · ' + formatDateTime_(new Date(hour.startMs)),
     '기록된 구간의 심박이며 스트레스 점수가 아닙니다. 빈 구간은 보간하지 않습니다.'];
+  lines = lines.concat(sessionHeartRateLines_(hour));
   hour.windows.forEach(function (row) {
     var line = clockTime_(row.startMs) + ' · 심박 ' + displayValue_(row.medianHeartRate) + ' bpm';
     if (row.baseline) line += ' · 이전 ' + row.baseline.days + '일 기준 ' + row.baseline.median +
       ' · 차이 ' + signed_(row.heartRateDelta);
-    else line += row.status === 'SLEEP_RECORDED' ? ' · Polar 수면 구간' : ' · 개인 비교 보류';
+    else line += row.status === 'SLEEP_RECORDED' ? ' · Polar 수면 구간' :
+      row.status === 'NO_DATA' && row.workoutMinutes > 0 ? ' · Polar 운동 구간' : ' · 개인 비교 보류';
     lines.push(line);
   });
   lines.push(calendarDataBlock_(hourlyCalendarData_(hour)), '[healine-hour:' + hourKey_(hour.startMs) + ']');
   return lines.join('\n');
+}
+
+// The session average covers the whole workout, so it is always labeled and never merged into the hour's own heart rate.
+function sessionHeartRateLines_(hour) {
+  return (hour.sessionHeartRateWorkouts || []).map(function (w) {
+    return 'Polar 운동 ' + clockTime_(w.startMs) + '–' + clockTime_(w.endMs) + ' 심박: 평균 ' + w.heartRateAvgBpm +
+      ' · 최대 ' + displayValue_(w.heartRateMaxBpm) + ' bpm (운동 전체 값 · 이 시간만의 값이 아님)';
+  });
 }
 
 function flatMetWithoutHeartRate_(row) {
@@ -113,7 +123,9 @@ function hourlyTitle_(hour) {
     hourLooksActive_(hour) ? '🚶 활동 기록' : hour.medianHeartRate === null ? hourMostlyUnworn_(hour) ? '⌚ 미착용' : '⌚ 심박 미수신' :
     // A few minutes of contact inside a mostly no-contact hour is not a resting hour, so wear is named first.
     hourMostlyUnworn_(hour) ? '⌚ 대부분 미착용' : '🫀 심박 기록';
+  var sessions = hour.sessionHeartRateWorkouts || [];
   if (hour.medianHeartRate !== null) title += ' · ' + hour.medianHeartRate + ' bpm';
+  else if (hour.workoutMinutes >= 30 && sessions.length === 1) title += ' · 운동 평균 ' + sessions[0].heartRateAvgBpm + ' bpm';
   // Zero steps while the watch was off or sent no heart rate is missing data, not a still hour, so the count is left out.
   var unwornNoSteps = /^⌚ ((대부분 )?미착용|심박 미수신)/.test(title) && hour.steps === 0;
   if (hour.steps !== null && !unwornNoSteps) title += ' · ' + hour.steps + '보';
@@ -125,7 +137,7 @@ function hourlyDescription_(hour) {
     formatDateTime_(new Date(hour.startMs)) + '–' + clockTime_(hour.endMs) + ' (Asia/Seoul)',
     '아래 수치는 기록된 구간의 값이며 스트레스 점수가 아닙니다.',
     '실제 심박 측정 범위: ' + measurementRange_(hour.firstHeartRateAt, hour.lastHeartRateAt),
-    '제목의 심박은 15분 중앙값들의 중앙값입니다. 빈 구간은 보간하지 않습니다.', ''];
+    '제목의 심박은 15분 중앙값들의 중앙값입니다. 빈 구간은 보간하지 않습니다.'].concat(sessionHeartRateLines_(hour), '');
   if (hour.elevatedMinutes >= 30) {
     lines.push('활동량이 비슷한 과거 기록과 비교한 15분 구간 ' + hour.elevatedMinutes / 15 + '개에서 연속으로 표시 경계를 넘었습니다.');
     lines.push('당시의 운동·카페인·몸 상태·일정을 함께 확인하고, 여유가 생기면 잠깐 쉬며 현재 느낌과 비교해 보세요.', '');
@@ -140,6 +152,7 @@ function hourlyDescription_(hour) {
   };
   hour.windows.forEach(function (row) {
     var line = clockTime_(row.startMs) + '–' + clockTime_(row.endMs) + ' · ' + labels[row.status];
+    if (row.status === 'NO_DATA' && row.workoutMinutes > 0) line += ' · ' + labels.WORKOUT_RECORDED;
     if (row.medianHeartRate !== null) line += ' · 심박 중앙값 ' + row.medianHeartRate + ' bpm (' +
       row.minHeartRate + '–' + row.maxHeartRate + ' bpm)';
     lines.push(line);
@@ -688,6 +701,9 @@ function hourlyCalendarData_(hour) {
     // Hour-level sums keep dense hours within Calendar's description limit; absent keys mean no data.
     wearMinutes: hour.wear || undefined,
     ppi: summarizePpi_(hour.windows) || undefined,
+    workoutSessionHeartRate: (hour.sessionHeartRateWorkouts || []).length ? hour.sessionHeartRateWorkouts.map(function (w) {
+      return { workoutId: w.id, avgBpm: w.heartRateAvgBpm, maxBpm: positiveNumber_(w.heartRateMaxBpm) };
+    }) : undefined,
     nullMeaning: 'unreceived_or_not_comparable',
     minuteAggregation: 'observed_samples_grouped_by_timestamp; absent_rows_have_no_samples; no_interpolation',
     minuteColumns: ['at', 'hr_median_bpm', 'hr_min_bpm', 'hr_max_bpm', 'hr_samples',
